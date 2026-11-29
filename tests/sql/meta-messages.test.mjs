@@ -79,4 +79,25 @@ await db.exec(`delete from leads where id='${r6.rows[0].lead_id}'`);
 ok("deleting the lead keeps the conversation", (await db.query("select lead_id from meta_conversations where sender_id='fb-2'")).rows[0].lead_id===null);
 const r7=await ingest("facebook","fb-2","mid-9","Messenger: sigo aquí");
 ok("then a new message opens a new lead", r7.rows?.[0]?.created===true);
+
+// ---------------------------------------------------------------- 0019 replies from the app
+await db.exec(readFileSync(M+"0019_meta_replies.sql","utf8"));
+const r8=await ingest("instagram","ig-20","mid-20","Instagram: Hola","Carla",null,"Carla");
+const lead8=r8.rows[0].lead_id;
+const conv8=(await db.query("select id from meta_conversations where channel='instagram' and sender_id='ig-20'")).rows[0].id;
+const reply=(conv,mid,summary,user)=>svc(`select record_meta_reply(${q(conv)},${q(mid)},${q(summary)},${q(user)}) id`);
+ok("staff can't record a reply directly", !!(await as(A,`select record_meta_reply('${conv8}','m-out','x','${A}')`)).error);
+const rr=await reply(conv8,"m-out-1","Respuesta por Instagram: Hola Carla",B);
+ok("reply recorded", !!rr.rows?.[0]?.id);
+const act=(await db.query(`select kind, summary, created_by from lead_activities where id='${rr.rows[0].id}'`)).rows[0];
+ok("reply in the history, by who sent it", act.kind==="message" && act.summary==="Respuesta por Instagram: Hola Carla" && act.created_by===B);
+ok("a new lead becomes contacted", (await db.query(`select status from leads where id='${lead8}'`)).rows[0].status==="contacted");
+ok("last reply time kept", (await db.query(`select last_reply_at from meta_conversations where id='${conv8}'`)).rows[0].last_reply_at!==null);
+ok("reply doesn't count as their message", (await db.query(`select message_count n from meta_conversations where id='${conv8}'`)).rows[0].n===1);
+ok("its id is kept, so an echo would be ignored", (await ingest("instagram","ig-20","m-out-1","Instagram: eco")).rows?.length===0);
+await db.exec(`update leads set status='qualified' where id='${lead8}'`);
+await reply(conv8,"m-out-2","Respuesta por Instagram: ¿Cuándo te visitamos?",B);
+ok("a qualified lead stays qualified", (await db.query(`select status from leads where id='${lead8}'`)).rows[0].status==="qualified");
+await db.exec(`delete from leads where id='${lead8}'`);
+ok("no lead: refused", !!(await reply(conv8,"m-out-3","x",B)).error);
 console.log(`${pass}/${pass+fail} passed`); process.exit(fail?1:0);

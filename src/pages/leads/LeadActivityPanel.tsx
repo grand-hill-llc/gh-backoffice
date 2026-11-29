@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
 import { ACTIVITY_COLUMNS, ACTIVITY_KINDS, ownerName, relativeTime, type ActivityKind, type LeadActivity, type Owner } from "../../lib/leads";
 import { Panel } from "../../components/Panel";
@@ -12,6 +12,8 @@ type Props = {
   /** Called after a save with the new row and the follow-up date chosen in the same form (if any). */
   onAdded: (row: LeadActivity, nextFollowUp: string | null) => Promise<void>;
   onRemoved: (id: string) => void;
+  /** Shown above the history, e.g. the reply box for a Messenger or Instagram lead. */
+  composer?: ReactNode;
 };
 
 /** "2026-11-20T14:05" for a datetime-local input, in local time. */
@@ -22,9 +24,10 @@ function localNow(): string {
 }
 
 /** Calls, messages, visits and notes about a lead, newest first. */
-export default function LeadActivityPanel({ leadId, activities, owners, onAdded, onRemoved }: Props) {
+export default function LeadActivityPanel({ leadId, activities, owners, onAdded, onRemoved, composer }: Props) {
   const t = useT();
-  const [adding, setAdding] = useState(activities.length === 0);
+  // With nothing logged yet the form starts open, unless there is a reply box to start with.
+  const [adding, setAdding] = useState(activities.length === 0 && !composer);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
 
@@ -51,6 +54,8 @@ export default function LeadActivityPanel({ leadId, activities, owners, onAdded,
         )
       }
     >
+      {composer}
+
       {adding && (
         <ActivityForm
           leadId={leadId}
@@ -70,7 +75,7 @@ export default function LeadActivityPanel({ leadId, activities, owners, onAdded,
       )}
 
       {sorted.length === 0 ? (
-        !adding && <p className="panel-empty">{t.leads.noActivities}</p>
+        !adding && !composer && <p className="panel-empty">{t.leads.noActivities}</p>
       ) : (
         <ol className="timeline">
           {sorted.map((a) => (

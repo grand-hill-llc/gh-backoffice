@@ -61,6 +61,7 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    Luego `supabase/migrations/0016_social_posts.sql` (planificador de contenido para redes: publicaciones, sus imágenes y videos en el bucket privado `social-media`, y el ajuste de aprobación). Aplícala **antes** de desplegar la app.
    Luego `supabase/migrations/0017_social_publishing.sql` (publicación automática en Facebook e Instagram: registro por red y tarea cada 5 minutos). Aplícala **antes** de desplegar la app; no publica nada hasta conectar Meta y activarlo (ver "Publicación en Facebook e Instagram").
    Por último `supabase/migrations/0018_meta_messages.sql` (mensajes de Messenger e Instagram como leads). Aplícala **antes** de desplegar `meta-webhook` (ver "Mensajes de Facebook e Instagram").
+   Después `supabase/migrations/0019_meta_replies.sql` (responder esos mensajes desde el lead). Aplícala **antes** de desplegar la versión de `social-publish` que envía respuestas.
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -216,7 +217,7 @@ Sin el paso 6 activado no se publica nada automáticamente. Si el token deja de 
 
 ## Mensajes de Facebook e Instagram (función `meta-webhook`)
 
-Quien escribe a la Página de Grand Hill (Messenger) o a @grandhillcorp (Instagram Direct) entra como **lead**, igual que una solicitud del sitio web: origen Facebook o Instagram, etapa "Nuevo", seguimiento hoy, el mensaje en su historial y el responsable por defecto de **Configuración**. Los mensajes siguientes de esa persona se agregan al mismo lead mientras siga abierto; si ya se convirtió o se perdió, uno nuevo abre otro lead. Cada mensaje nuevo trae el seguimiento a hoy. Las respuestas se escriben en Meta Business Suite (el lead tiene el enlace "Responder en Meta Business Suite"); la app solo registra lo que llega. Meta avisa cada mensaje a la función con un webhook firmado con el secreto de la app.
+Quien escribe a la Página de Grand Hill (Messenger) o a @grandhillcorp (Instagram Direct) entra como **lead**, igual que una solicitud del sitio web: origen Facebook o Instagram, etapa "Nuevo", seguimiento hoy, el mensaje en su historial y el responsable por defecto de **Configuración**. Los mensajes siguientes de esa persona se agregan al mismo lead mientras siga abierto; si ya se convirtió o se perdió, uno nuevo abre otro lead. Cada mensaje nuevo trae el seguimiento a hoy. Meta avisa cada mensaje a la función con un webhook firmado con el secreto de la app.
 
 Conexión (después de "Publicación en Facebook e Instagram"; mismos app de Meta y usuario del sistema):
 
@@ -237,6 +238,18 @@ supabase functions deploy social-publish --no-verify-jwt
 6. **Instagram:** en la app de Instagram de @grandhillcorp, Configuración > Mensajes y respuestas a historias > Controles de mensajes > Herramientas conectadas > **Permitir acceso a los mensajes**.
 7. En la app, **Configuración > Leads del sitio web y redes > Conectar mensajes**: suscribe la Página a la app y debe decir "Conectado".
 8. Prueba escribiendo desde otra cuenta a la Página y a @grandhillcorp: en unos segundos aparecen los leads en `/leads`.
+
+### Responder desde el lead
+
+El lead que vino de Messenger o Instagram tiene arriba de su historial una caja **Responder por Messenger / Instagram**. El texto sale por la API de Meta en la misma conversación (también se ve en Business Suite), queda en el historial con quién lo envió y un lead "Nuevo" pasa a "Contactado". Lo envía `social-publish` (acción `reply_message`) con el token de la Página; no necesita permisos nuevos.
+
+Meta solo permite responder hasta **24 horas después del último mensaje de la persona**; pasado ese plazo la caja lo avisa y deja el enlace a Meta Business Suite. Solo texto, hasta 1000 caracteres. Hasta que Meta apruebe el App Review (acceso avanzado), solo funciona con personas que tengan rol en la app de Meta.
+
+Para activarlo: aplica `0019_meta_replies.sql` y vuelve a desplegar `social-publish`:
+
+```bash
+supabase functions deploy social-publish --no-verify-jwt
+```
 
 ## Rutas
 
