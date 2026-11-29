@@ -773,7 +773,7 @@
 
 /* Project form: subcontractors proposed from the estimate */
 .proposed-subs { list-style: none; margin: 0 0 var(--space-2); padding: 0; border-top: 1px solid var(--line); }
-.proposed-subs li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 12px 0; border-bottom: 1px solid var(--line); }
+.proposed-subs li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 12px 0; border-bottom: var(--stroke-hairline) solid var(--line); }
 .proposed-subs .gh-check { align-items: flex-start; }
 .proposed-subs .gh-check input { margin-top: 2px; flex: none; }
 .proposed-sub-name { display: flex; flex-direction: column; gap: 2px; }
@@ -923,3 +923,10 @@
 .post-header { max-width: 760px; }
 
 .detail-meta a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+/* Reply box on a Messenger / Instagram lead (LeadActivityPanel) */
+.meta-reply { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); margin-bottom: var(--space-3); border-bottom: var(--stroke-hairline) solid var(--line); }
+.meta-reply .gh-field-label, .meta-reply p { margin: 0; }
+.meta-reply-foot { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.meta-reply-foot p { flex: 1 1 auto; }
+.meta-reply-foot a, .meta-reply > p a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }

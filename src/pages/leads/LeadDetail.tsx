@@ -18,6 +18,8 @@ import { Facts, mailHref, NoteBlock, Panel, telHref } from "../../components/Pan
 import { AlertCircleIcon } from "../Icons";
 import StatusSteps from "../../components/StatusSteps";
 import LeadActivityPanel from "./LeadActivityPanel";
+import MetaReply from "./MetaReply";
+import type { MetaConversation } from "../../lib/metaReplies";
 import { FollowUpNote, LeadStatusTag, SourceLabel, useOwners } from "./leadShared";
 import { useT } from "../../i18n";
 
@@ -36,14 +38,22 @@ export default function LeadDetail() {
   const [lostReason, setLostReason] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [chat, setChat] = useState<{ channel: "facebook" | "instagram"; name: string | null; username: string | null } | null>(null);
+  const [chat, setChat] = useState<MetaConversation | null>(null);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const [l, a] = await Promise.all([
+      const [l, a, c] = await Promise.all([
         supabase.from("leads").select(LEAD_COLUMNS).eq("id", id!).maybeSingle(),
         supabase.from("lead_activities").select(ACTIVITY_COLUMNS).eq("lead_id", id!),
+        // Came from a Messenger or Instagram message (migration 0018)? Without the table, nothing to show.
+        supabase
+          .from("meta_conversations")
+          .select("id, channel, name, username, last_message_at")
+          .eq("lead_id", id!)
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle(),
       ]);
       if (!active) return;
       if (l.error || a.error) return setState("error");
@@ -52,10 +62,8 @@ export default function LeadDetail() {
       setLead(ld);
       setLostReason(ld.lost_reason ?? "");
       setActivities((a.data ?? []) as LeadActivity[]);
+      setChat(c.data ? (c.data as MetaConversation) : null);
       setState("ready");
-      // Came from a Messenger or Instagram message (migration 0018)? Without the table, nothing to show.
-      const c = await supabase.from("meta_conversations").select("channel, name, username").eq("lead_id", id!).limit(1).maybeSingle();
-      if (active && c.data) setChat(c.data as typeof chat);
     })();
     return () => {
       active = false;
@@ -99,6 +107,12 @@ export default function LeadDetail() {
     if (Object.keys(change).length) {
       await patch(change, change.status ? t.leads.autoContacted : t.leads.followUpSaved, t.leads.followUpFailed);
     }
+  };
+
+  /** A reply sent from the Messenger / Instagram box: the server already marked a new lead as contacted. */
+  const onReplySent = (row: LeadActivity | null) => {
+    if (row) setActivities((list) => [...list, row]);
+    if (lead?.status === "new") setLead({ ...lead, status: "contacted" });
   };
 
   const onDelete = async () => {
@@ -152,12 +166,7 @@ export default function LeadDetail() {
         <div className="detail-meta">
           {lead.company && <span className="gh-small">{lead.company}</span>}
           <span className="gh-small gh-muted"><SourceLabel source={lead.source} /></span>
-          {chat && (
-            <span className="gh-small gh-muted">
-              {chat.channel === "instagram" && chat.username ? `@${chat.username} · ` : ""}
-              <a href="https://business.facebook.com/latest/inbox/all" target="_blank" rel="noreferrer">{t.leads.replyInMeta}</a>
-            </span>
-          )}
+          {chat?.channel === "instagram" && chat.username && <span className="gh-small gh-muted">@{chat.username}</span>}
           <span className="gh-small gh-muted">
             {t.leads.owner}: {lead.owner_id ? ownerName(owner) : t.leads.unassigned}
           </span>
@@ -263,6 +272,7 @@ export default function LeadDetail() {
           leadId={lead.id}
           activities={activities}
           owners={owners}
+          composer={chat && <MetaReply conversation={chat} onSent={onReplySent} />}
           onAdded={onActivityAdded}
           onRemoved={(aid) => setActivities((list) => list.filter((x) => x.id !== aid))}
         />

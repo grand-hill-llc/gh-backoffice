@@ -9,6 +9,7 @@
 //     { "post_id": "<uuid>" }   "Publicar ahora" for one scheduled post (also retries its failures)
 //     { "action": "status" }    checks the Meta connection: Page name and Instagram account
 //     { "action": "messages_status" | "subscribe_messages" }  Page subscription for messages (meta-webhook)
+//     { "action": "reply_message", "conversation_id", "text" }  reply from a lead (0019, replies.ts)
 //
 // Deployed with --no-verify-jwt (pg_cron has no session); this file checks every request itself.
 // Secrets: META_ACCESS_TOKEN (system user token of the Meta app), META_PAGE_ID, and the
@@ -27,6 +28,7 @@ import {
   type Media,
   type Outcome,
 } from "./meta.ts";
+import { replyBlocked, replyError, replySummary, sendReply } from "./replies.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -85,7 +87,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const body = (await req.json().catch(() => ({}))) as { post_id?: unknown; action?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { post_id?: unknown; action?: unknown; conversation_id?: unknown; text?: unknown };
 
   // Scheduler or staff?
   let postId: string | null = null;
@@ -118,6 +120,44 @@ Deno.serve(async (req) => {
       } catch (e) {
         return json({ ok: false, error: errorText(e) });
       }
+    }
+    // Reply from a lead to the person who wrote on Messenger or Instagram (migration 0019).
+    if (body.action === "reply_message") {
+      const convId = body.conversation_id;
+      const text = typeof body.text === "string" ? body.text : "";
+      if (typeof convId !== "string" || !/^[0-9a-f-]{36}$/i.test(convId)) return json({ error: "bad_request" }, 400);
+      const { data: conv } = await db
+        .from("meta_conversations")
+        .select("id, channel, sender_id, lead_id, last_message_at")
+        .eq("id", convId)
+        .maybeSingle();
+      if (!conv?.lead_id) return json({ ok: false, error: "reply_no_lead" });
+      const blocked = replyBlocked(conv.channel, text, conv.last_message_at);
+      if (blocked) return json({ ok: false, error: blocked });
+      let mid: string;
+      try {
+        const a = await account();
+        if (conv.channel === "instagram" && !a.igId) throw new PublishError("instagram_not_linked");
+        mid = await sendReply(graphWith(a.pageToken), a.pageId, conv.sender_id, text);
+      } catch (e) {
+        return json({ ok: false, error: replyError(errorText(e)) });
+      }
+      // Sent. Recording it in the history comes after; if that fails the person still got the message.
+      const { data: settings } = await db.from("app_settings").select("staff_lang").maybeSingle();
+      const lang = settings?.staff_lang === "en" ? "en" : "es";
+      const { data: activityId, error: recordError } = await db.rpc("record_meta_reply", {
+        p_conversation: conv.id,
+        p_mid: mid,
+        p_summary: replySummary(conv.channel, text, lang),
+        p_user: caller.user.id,
+      });
+      if (recordError || !activityId) return json({ ok: true, recorded: false });
+      const { data: activity } = await db
+        .from("lead_activities")
+        .select("id, lead_id, kind, occurred_at, summary, created_by, created_at")
+        .eq("id", activityId)
+        .maybeSingle();
+      return json({ ok: true, recorded: true, activity });
     }
     if (typeof body.post_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.post_id)) return json({ error: "bad_request" }, 400);
     postId = body.post_id;
