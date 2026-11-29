@@ -8,6 +8,7 @@
 //   Staff from the app, with their session:
 //     { "post_id": "<uuid>" }   "Publicar ahora" for one scheduled post (also retries its failures)
 //     { "action": "status" }    checks the Meta connection: Page name and Instagram account
+//     { "action": "messages_status" | "subscribe_messages" }  Page subscription for messages (meta-webhook)
 //
 // Deployed with --no-verify-jwt (pg_cron has no session); this file checks every request itself.
 // Secrets: META_ACCESS_TOKEN (system user token of the Meta app), META_PAGE_ID, and the
@@ -99,6 +100,21 @@ Deno.serve(async (req) => {
       try {
         const a = await account();
         return json({ ok: true, page: a.pageName, instagram: a.igUsername });
+      } catch (e) {
+        return json({ ok: false, error: errorText(e) });
+      }
+    }
+    // Messages as leads (meta-webhook): the Page must be subscribed to the app for "messages".
+    if (body.action === "messages_status" || body.action === "subscribe_messages") {
+      try {
+        const a = await account();
+        const graph = graphWith(a.pageToken);
+        if (body.action === "subscribe_messages") {
+          await graph("POST", `${a.pageId}/subscribed_apps`, { subscribed_fields: "messages" });
+        }
+        const r = await graph("GET", `${a.pageId}/subscribed_apps`, {});
+        const apps = (r.data ?? []) as { subscribed_fields?: string[] }[];
+        return json({ ok: true, subscribed: apps.some((x) => (x.subscribed_fields ?? []).includes("messages")) });
       } catch (e) {
         return json({ ok: false, error: errorText(e) });
       }

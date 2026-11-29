@@ -59,7 +59,8 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    Luego `supabase/migrations/0014_proposal_emails.sql` (registro de las propuestas enviadas por correo desde la app). Aplícala **antes** de desplegar la app y despliega la función `send-proposal` (ver "Envío de propuestas por correo").
    Luego `supabase/migrations/0015_staff_language.sql` (idioma de los avisos al equipo: resumen diario, respuestas a propuestas y nota de las solicitudes del sitio web). Aplícala **antes** de desplegar la app y vuelve a desplegar `email-alerts` y `website-lead`.
    Luego `supabase/migrations/0016_social_posts.sql` (planificador de contenido para redes: publicaciones, sus imágenes y videos en el bucket privado `social-media`, y el ajuste de aprobación). Aplícala **antes** de desplegar la app.
-   Por último `supabase/migrations/0017_social_publishing.sql` (publicación automática en Facebook e Instagram: registro por red y tarea cada 5 minutos). Aplícala **antes** de desplegar la app; no publica nada hasta conectar Meta y activarlo (ver "Publicación en Facebook e Instagram").
+   Luego `supabase/migrations/0017_social_publishing.sql` (publicación automática en Facebook e Instagram: registro por red y tarea cada 5 minutos). Aplícala **antes** de desplegar la app; no publica nada hasta conectar Meta y activarlo (ver "Publicación en Facebook e Instagram").
+   Por último `supabase/migrations/0018_meta_messages.sql` (mensajes de Messenger e Instagram como leads). Aplícala **antes** de desplegar `meta-webhook` (ver "Mensajes de Facebook e Instagram").
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -212,6 +213,30 @@ supabase functions deploy social-publish --no-verify-jwt
 7. Prueba con una publicación de prueba programada para dentro de unos minutos (o con **Publicar ahora**), revisa que se vea en ambas redes con una cuenta que no administre la Página, y bórrala de las redes.
 
 Sin el paso 6 activado no se publica nada automáticamente. Si el token deja de funcionar (por ejemplo, alguien quita el acceso del usuario del sistema), las publicaciones quedan en "No se pudo publicar" con el mensaje de Meta.
+
+## Mensajes de Facebook e Instagram (función `meta-webhook`)
+
+Quien escribe a la Página de Grand Hill (Messenger) o a @grandhillcorp (Instagram Direct) entra como **lead**, igual que una solicitud del sitio web: origen Facebook o Instagram, etapa "Nuevo", seguimiento hoy, el mensaje en su historial y el responsable por defecto de **Configuración**. Los mensajes siguientes de esa persona se agregan al mismo lead mientras siga abierto; si ya se convirtió o se perdió, uno nuevo abre otro lead. Cada mensaje nuevo trae el seguimiento a hoy. Las respuestas se escriben en Meta Business Suite (el lead tiene el enlace "Responder en Meta Business Suite"); la app solo registra lo que llega. Meta avisa cada mensaje a la función con un webhook firmado con el secreto de la app.
+
+Conexión (después de "Publicación en Facebook e Instagram"; mismos app de Meta y usuario del sistema):
+
+1. **Permisos de la app.** En developers.facebook.com > la app > Casos de uso: en "Administrar mensajes y contenido en Instagram" pulsa **Add required messaging permissions** (`instagram_manage_messages`). Agrega también `pages_messaging` y `pages_manage_metadata` (caso de uso de la Página o "Interactuar con clientes en Messenger").
+2. **Token nuevo.** En Configuración del negocio > Usuarios del sistema > grand_hill_backoffice > **Generar token**, con los permisos de antes más `pages_messaging`, `pages_manage_metadata` e `instagram_manage_messages`. Reemplaza el secreto `META_ACCESS_TOKEN` en Supabase (Edge Functions > Secrets).
+3. **Secretos de la función.** En Supabase > Edge Functions > Secrets: `META_APP_SECRET` (la app > Configuración de la app > Básica > Clave secreta) y `META_VERIFY_TOKEN` (una frase aleatoria que inventas; por ejemplo el resultado de `openssl rand -hex 24`).
+4. **Despliegue:**
+
+```bash
+supabase functions deploy meta-webhook --no-verify-jwt
+```
+
+```bash
+supabase functions deploy social-publish --no-verify-jwt
+```
+
+5. **Webhooks en la app de Meta.** En la configuración de webhooks del caso de uso de Instagram (y en el de la Página): URL de devolución `https://<ID_DEL_PROYECTO>.supabase.co/functions/v1/meta-webhook` y el mismo `META_VERIFY_TOKEN`. Suscribe el campo **messages** en el objeto **Instagram** y en el objeto **Page**.
+6. **Instagram:** en la app de Instagram de @grandhillcorp, Configuración > Mensajes y respuestas a historias > Controles de mensajes > Herramientas conectadas > **Permitir acceso a los mensajes**.
+7. En la app, **Configuración > Leads del sitio web y redes > Conectar mensajes**: suscribe la Página a la app y debe decir "Conectado".
+8. Prueba escribiendo desde otra cuenta a la Página y a @grandhillcorp: en unos segundos aparecen los leads en `/leads`.
 
 ## Rutas
 

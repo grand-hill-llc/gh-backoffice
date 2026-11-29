@@ -921,3 +921,5 @@
 .meta-test-result.is-error { color: var(--danger); }
 
 .post-header { max-width: 760px; }
+
+.detail-meta a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
