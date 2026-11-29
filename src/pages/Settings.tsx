@@ -59,6 +59,20 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [meta, setMeta] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
+  const [msgs, setMsgs] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
+
+  /** Subscribes the Page to the app for messages (or only checks it), through the publishing function. */
+  const messages = async (action: "messages_status" | "subscribe_messages") => {
+    setMsgs({ busy: true });
+    const { data, error } = await supabase.functions.invoke("social-publish", { body: { action } });
+    const r = data as { ok?: boolean; subscribed?: boolean; error?: string } | null;
+    if (error || !r) return setMsgs({ busy: false, ok: false, text: t.settings.messagesFailed(t.content.publishNowFailed) });
+    if (!r.ok) {
+      const known = r.error && r.error in t.content.deliveryErrors ? t.content.deliveryErrors[r.error as keyof typeof t.content.deliveryErrors] : r.error ?? "";
+      return setMsgs({ busy: false, ok: false, text: t.settings.messagesFailed(known) });
+    }
+    setMsgs({ busy: false, ok: !!r.subscribed, text: r.subscribed ? t.settings.messagesOn : t.settings.messagesOff });
+  };
 
   /** Asks the publishing function whether the Meta token reaches the Page and Instagram. */
   const testMeta = async () => {
@@ -181,6 +195,19 @@ export default function SettingsPage() {
               ))}
             </select>
             <p className="gh-help">{t.settings.ownerHelp}</p>
+          </div>
+          <div className="gh-field">
+            <span className="gh-field-label">{t.settings.messagesTitle}</span>
+            <p className="gh-help">{t.settings.messagesHelp}</p>
+            <div className="meta-test">
+              <button className="gh-btn gh-btn-secondary gh-btn-sm" type="button" onClick={() => messages("subscribe_messages")} disabled={msgs.busy}>
+                {msgs.busy ? t.settings.testing : t.settings.messagesConnect}
+              </button>
+              <button className="gh-link" type="button" onClick={() => messages("messages_status")} disabled={msgs.busy}>
+                {t.settings.messagesCheck}
+              </button>
+              {msgs.text && <p className={`gh-small meta-test-result ${msgs.ok ? "is-ok" : "is-error"}`} role="status">{msgs.text}</p>}
+            </div>
           </div>
         </Panel>
 

@@ -36,6 +36,7 @@ export default function LeadDetail() {
   const [lostReason, setLostReason] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [chat, setChat] = useState<{ channel: "facebook" | "instagram"; name: string | null; username: string | null } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +53,9 @@ export default function LeadDetail() {
       setLostReason(ld.lost_reason ?? "");
       setActivities((a.data ?? []) as LeadActivity[]);
       setState("ready");
+      // Came from a Messenger or Instagram message (migration 0018)? Without the table, nothing to show.
+      const c = await supabase.from("meta_conversations").select("channel, name, username").eq("lead_id", id!).limit(1).maybeSingle();
+      if (active && c.data) setChat(c.data as typeof chat);
     })();
     return () => {
       active = false;
@@ -148,6 +152,12 @@ export default function LeadDetail() {
         <div className="detail-meta">
           {lead.company && <span className="gh-small">{lead.company}</span>}
           <span className="gh-small gh-muted"><SourceLabel source={lead.source} /></span>
+          {chat && (
+            <span className="gh-small gh-muted">
+              {chat.channel === "instagram" && chat.username ? `@${chat.username} · ` : ""}
+              <a href="https://business.facebook.com/latest/inbox/all" target="_blank" rel="noreferrer">{t.leads.replyInMeta}</a>
+            </span>
+          )}
           <span className="gh-small gh-muted">
             {t.leads.owner}: {lead.owner_id ? ownerName(owner) : t.leads.unassigned}
           </span>
