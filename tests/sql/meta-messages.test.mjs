@@ -100,4 +100,31 @@ await reply(conv8,"m-out-2","Respuesta por Instagram: ¿Cuándo te visitamos?",B
 ok("a qualified lead stays qualified", (await db.query(`select status from leads where id='${lead8}'`)).rows[0].status==="qualified");
 await db.exec(`delete from leads where id='${lead8}'`);
 ok("no lead: refused", !!(await reply(conv8,"m-out-3","x",B)).error);
+
+// ---------------------------------------------------------------- 0020 telling people apart
+// A lead from before 0020, still called "Facebook", with a conversation whose name is known.
+const old1=await ingest("facebook","fb-old-7777","mid-30","Messenger: hola");
+await db.exec("update meta_conversations set name='Rosa Díaz' where sender_id='fb-old-7777'");
+const old2=await ingest("instagram","ig-old-5555","mid-31","Instagram: hola");
+await db.exec(readFileSync(M+"0020_meta_contact.sql","utf8"));
+ok("old lead gets the known name", (await db.query(`select name from leads where id='${old1.rows[0].lead_id}'`)).rows[0].name==="Rosa Díaz");
+ok("old lead without a name gets the placeholder", (await db.query(`select name from leads where id='${old2.rows[0].lead_id}'`)).rows[0].name==="Instagram · 5555");
+const ing=(ch,sender,mid,summary,leadName=null,email=null,phone=null)=>svc(`select * from ingest_meta_message(${q(ch)},${q(sender)},${q(mid)},${q(summary)},now(),${q(leadName)},null,${q(leadName)},${q(email)},${q(phone)})`);
+ok("staff can't call the new one", !!(await as(A,"select * from ingest_meta_message('instagram','1','m','x',now(),null,null,null,null,null)")).error);
+const n1=await ing("facebook","psid-104821","mid-40","Messenger: Hola! Me llamo Susana");
+const nl=n1.rows[0].lead_id;
+ok("no name: Messenger placeholder with the end of the id", (await db.query(`select name from leads where id='${nl}'`)).rows[0].name==="Messenger · 4821");
+const n2=await ing("facebook","psid-209999","mid-41","Messenger: hola");
+ok("another person, another placeholder", (await db.query(`select name from leads where id='${n2.rows[0].lead_id}'`)).rows[0].name==="Messenger · 9999");
+await ing("facebook","psid-104821","mid-42","Messenger: mi correo es susana@x.com","Susana Pérez","susana@x.com",null);
+const s1=(await db.query(`select name, email, phone from leads where id='${nl}'`)).rows[0];
+ok("the real name replaces the placeholder", s1.name==="Susana Pérez");
+ok("email fills the empty field", s1.email==="susana@x.com" && s1.phone===null);
+await ing("facebook","psid-104821","mid-43","Messenger: cel 305 555 1234",null,"otra@x.com","305 555 1234");
+const s2=(await db.query(`select name, email, phone from leads where id='${nl}'`)).rows[0];
+ok("phone fills, email already there is kept", s2.phone==="305 555 1234" && s2.email==="susana@x.com");
+await db.exec(`update leads set name='Susana (pintura cocina)' where id='${nl}'`);
+await ing("facebook","psid-104821","mid-44","Messenger: hola","Susana Pérez");
+ok("a name the team wrote is never replaced", (await db.query(`select name from leads where id='${nl}'`)).rows[0].name==="Susana (pintura cocina)");
+ok("old call without email and phone still works", (await ingest("instagram","ig-41","mid-45","Instagram: hola","Leo",null,"Leo")).rows?.[0]?.created===true);
 console.log(`${pass}/${pass+fail} passed`); process.exit(fail?1:0);

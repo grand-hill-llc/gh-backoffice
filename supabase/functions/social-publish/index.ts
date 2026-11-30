@@ -9,7 +9,8 @@
 //     { "post_id": "<uuid>" }   "Publicar ahora" for one scheduled post (also retries its failures)
 //     { "action": "status" }    checks the Meta connection: Page name and Instagram account
 //     { "action": "messages_status" | "subscribe_messages" }  Page subscription for messages (meta-webhook)
-//     { "action": "reply_message", "conversation_id", "text" }  reply from a lead (0019, replies.ts)
+//     { "action": "reply_message", "conversation_id", "text", "ask_contact"? }  reply from a lead (0019, replies.ts);
+//                               ask_contact adds Messenger's "share email / phone" buttons
 //
 // Deployed with --no-verify-jwt (pg_cron has no session); this file checks every request itself.
 // Secrets: META_ACCESS_TOKEN (system user token of the Meta app), META_PAGE_ID, and the
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const body = (await req.json().catch(() => ({}))) as { post_id?: unknown; action?: unknown; conversation_id?: unknown; text?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { post_id?: unknown; action?: unknown; conversation_id?: unknown; text?: unknown; ask_contact?: unknown };
 
   // Scheduler or staff?
   let postId: string | null = null;
@@ -134,11 +135,12 @@ Deno.serve(async (req) => {
       if (!conv?.lead_id) return json({ ok: false, error: "reply_no_lead" });
       const blocked = replyBlocked(conv.channel, text, conv.last_message_at);
       if (blocked) return json({ ok: false, error: blocked });
+      const askContact = body.ask_contact === true && conv.channel === "facebook";
       let mid: string;
       try {
         const a = await account();
         if (conv.channel === "instagram" && !a.igId) throw new PublishError("instagram_not_linked");
-        mid = await sendReply(graphWith(a.pageToken), a.pageId, conv.sender_id, text);
+        mid = await sendReply(graphWith(a.pageToken), a.pageId, conv.sender_id, text, askContact);
       } catch (e) {
         return json({ ok: false, error: replyError(errorText(e)) });
       }
@@ -148,7 +150,7 @@ Deno.serve(async (req) => {
       const { data: activityId, error: recordError } = await db.rpc("record_meta_reply", {
         p_conversation: conv.id,
         p_mid: mid,
-        p_summary: replySummary(conv.channel, text, lang),
+        p_summary: replySummary(conv.channel, text, lang, askContact),
         p_user: caller.user.id,
       });
       if (recordError || !activityId) return json({ ok: true, recorded: false });

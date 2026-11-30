@@ -1,7 +1,8 @@
 // Grand Hill Back Office — meta-webhook Edge Function
 //
 // Receives Meta's messaging webhooks for the Grand Hill Page (Messenger) and the Instagram account,
-// and turns each person who writes into a lead (migration 0018, public.ingest_meta_message).
+// and turns each person who writes into a lead (migration 0018, public.ingest_meta_message). An email or
+// phone written in the message fills the lead's contact details (0020).
 //
 //   GET   Meta's one-time check when the webhook is configured: answers hub.challenge when
 //         hub.verify_token matches META_VERIFY_TOKEN.
@@ -13,7 +14,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { GRAPH_VERSION } from "../social-publish/meta.ts";
-import { leadName, parseMessages, summarize, verifySignature } from "./webhook.ts";
+import { contactFrom, leadName, parseMessages, summarize, verifySignature } from "./webhook.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -89,6 +90,7 @@ Deno.serve(async (req) => {
       }
     }
     const name = leadName(profile as Parameters<typeof leadName>[0]);
+    const contact = contactFrom(m.text);
     const { error } = await db.rpc("ingest_meta_message", {
       p_channel: m.channel,
       p_sender_id: m.senderId,
@@ -98,6 +100,8 @@ Deno.serve(async (req) => {
       p_name: name,
       p_username: typeof profile?.username === "string" ? profile.username : null,
       p_lead_name: name ?? (known?.name as string | undefined) ?? null,
+      p_email: contact.email,
+      p_phone: contact.phone,
     });
     if (error) failed++;
   }

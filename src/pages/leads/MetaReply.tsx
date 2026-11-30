@@ -17,6 +17,8 @@ export default function MetaReply({ conversation, onSent }: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [closed, setClosed] = useState(false);
+  const [askContact, setAskContact] = useState(false);
+  const messenger = conversation.channel === "facebook";
 
   const deadline = closed ? null : replyDeadline(conversation.last_message_at);
   const length = [...text.trim()].length;
@@ -29,7 +31,7 @@ export default function MetaReply({ conversation, onSent }: Props) {
     setBusy(true);
     setMsg(null);
     const { data, error } = await supabase.functions.invoke("social-publish", {
-      body: { action: "reply_message", conversation_id: conversation.id, text },
+      body: { action: "reply_message", conversation_id: conversation.id, text, ask_contact: messenger && askContact },
     });
     setBusy(false);
     const r = data as { ok?: boolean; recorded?: boolean; activity?: LeadActivity | null; error?: string } | null;
@@ -40,6 +42,7 @@ export default function MetaReply({ conversation, onSent }: Props) {
       return setMsg({ ok: false, text: t.leads.replyFailed(errors[r.error ?? ""] ?? r.error ?? "") });
     }
     setText("");
+    setAskContact(false);
     setMsg({ ok: true, text: r.recorded ? t.leads.replySent : t.leads.replySentNotRecorded });
     onSent(r.recorded ? r.activity ?? null : null);
   };
@@ -73,6 +76,12 @@ export default function MetaReply({ conversation, onSent }: Props) {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
             }}
           />
+          {messenger && (
+            <label className="gh-check">
+              <input type="checkbox" checked={askContact} disabled={busy} onChange={(e) => setAskContact(e.target.checked)} />
+              {t.leads.replyAskContact}
+            </label>
+          )}
           <div className="meta-reply-foot">
             <p className={`gh-small ${tooLong ? "gh-error" : "gh-muted"}`} id="meta-reply-hint">
               {t.leads.replyUntil(when(deadline))} · {length}/{REPLY_LIMIT}

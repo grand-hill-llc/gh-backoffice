@@ -1,6 +1,6 @@
 // Messenger and Instagram webhooks (supabase/functions/meta-webhook/webhook.ts).
 import { createHmac } from "node:crypto";
-import { leadName, parseMessages, summarize, verifySignature } from "../../supabase/functions/meta-webhook/webhook.ts";
+import { contactFrom, leadName, parseMessages, summarize, verifySignature } from "../../supabase/functions/meta-webhook/webhook.ts";
 
 let pass = 0, fail = 0;
 const ok = (name: string, cond: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL", name); } };
@@ -66,6 +66,15 @@ ok("instagram name", leadName({ name: "Ana López", username: "analopez" }) === 
 ok("instagram username only", leadName({ username: "analopez" }) === "@analopez");
 ok("messenger first and last", leadName({ first_name: "Luis", last_name: "Pérez" }) === "Luis Pérez");
 ok("nothing known", leadName(null) === null && leadName({}) === null);
+
+const c = (t: string) => { const r = contactFrom(t); return `${r.email}|${r.phone}`; };
+ok("email and phone in a sentence", c("Mi correo es Ana.Lopez@Gmail.com y mi cel 305-555-1234.") === "ana.lopez@gmail.com|305-555-1234");
+ok("phone with country code", c("Llámame al +1 (786) 555 0199 por favor") === "null|+1 (786) 555 0199");
+ok("quick reply email alone", c("luis@empresa.co") === "luis@empresa.co|null");
+ok("plain digits phone", c("3055551234") === "null|3055551234");
+ok("price, date and zip aren't phones", c("Presupuesto de $12,500 para el 11/29/2026 en el 33101") === "null|null");
+ok("short numbers aren't phones", c("Son 3 cuartos y 2 baños, 1500 sqft") === "null|null");
+ok("nothing", c("Hola! Me llamo Susana") === "null|null");
 
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

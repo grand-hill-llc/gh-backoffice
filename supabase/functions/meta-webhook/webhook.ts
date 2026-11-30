@@ -82,3 +82,25 @@ export function leadName(profile: { name?: string; first_name?: string; last_nam
   if (full) return full;
   return profile.username ? `@${profile.username}` : null;
 }
+
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/i;
+const PHONE = /\+?\(?\d[\d\s().-]{7,}\d/g;
+
+/**
+ * Email and phone the person wrote in a message ("mi correo es ana@x.com, cel 305 555 1234"),
+ * also what Messenger sends when they tap a "share my email / phone" quick reply.
+ * A phone is 10 to 15 digits, so prices, dates and zip codes don't count.
+ */
+export function contactFrom(text: string): { email: string | null; phone: string | null } {
+  const email = text.match(EMAIL)?.[0].toLowerCase() ?? null;
+  const rest = email ? text.replace(EMAIL, " ") : text;
+  let phone: string | null = null;
+  for (const m of rest.matchAll(PHONE)) {
+    const digits = m[0].replace(/\D/g, "");
+    if (digits.length >= 10 && digits.length <= 15) {
+      phone = m[0].trim().replace(/[\s.-]+$/, "");
+      break;
+    }
+  }
+  return { email, phone };
+}

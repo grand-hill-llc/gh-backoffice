@@ -62,6 +62,7 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    Luego `supabase/migrations/0017_social_publishing.sql` (publicación automática en Facebook e Instagram: registro por red y tarea cada 5 minutos). Aplícala **antes** de desplegar la app; no publica nada hasta conectar Meta y activarlo (ver "Publicación en Facebook e Instagram").
    Por último `supabase/migrations/0018_meta_messages.sql` (mensajes de Messenger e Instagram como leads). Aplícala **antes** de desplegar `meta-webhook` (ver "Mensajes de Facebook e Instagram").
    Después `supabase/migrations/0019_meta_replies.sql` (responder esos mensajes desde el lead). Aplícala **antes** de desplegar la versión de `social-publish` que envía respuestas.
+   Después `supabase/migrations/0020_meta_contact.sql` (nombre distinto para cada conversación y email o teléfono tomados del mensaje); luego vuelve a desplegar `meta-webhook`.
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -246,6 +247,25 @@ El lead que vino de Messenger o Instagram tiene arriba de su historial una caja 
 Meta solo permite responder hasta **24 horas después del último mensaje de la persona**; pasado ese plazo la caja lo avisa y deja el enlace a Meta Business Suite. Solo texto, hasta 1000 caracteres. Hasta que Meta apruebe el App Review (acceso avanzado), solo funciona con personas que tengan rol en la app de Meta.
 
 Para activarlo: aplica `0019_meta_replies.sql` y vuelve a desplegar `social-publish`:
+
+```bash
+supabase functions deploy social-publish --no-verify-jwt
+```
+
+### Distinguir a cada persona
+
+Meta solo comparte el nombre de quien escribe (y su @usuario en Instagram) cuando la app tiene acceso avanzado, y nunca su email ni su teléfono. Por eso (migración `0020_meta_contact.sql`):
+
+- Sin nombre, el lead se llama **"Messenger · 4821"** o **"Instagram · 0937"** (final del identificador que Meta da a cada persona), distinto para cada conversación. Cuando el nombre llega en un mensaje posterior, reemplaza ese nombre provisional; nunca un nombre que el equipo escribió.
+- Si la persona escribe su email o teléfono en un mensaje, se llena el campo del lead que esté vacío.
+- En Messenger, la caja de respuesta tiene **Incluir botones para que comparta su email y teléfono**: Messenger le muestra su propio email y teléfono, y al tocarlos llegan como mensaje y llenan el lead. Instagram no tiene estos botones; ahí, pídelos en el texto.
+- En Instagram, el @usuario del encabezado del lead abre su perfil.
+
+Para activarlo: aplica `0020_meta_contact.sql` y vuelve a desplegar `meta-webhook` y `social-publish`:
+
+```bash
+supabase functions deploy meta-webhook --no-verify-jwt
+```
 
 ```bash
 supabase functions deploy social-publish --no-verify-jwt
