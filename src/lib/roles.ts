@@ -64,3 +64,11 @@ export function homeFor(role: Role): string {
   if (role === "reviewer") return "/leads";
   return "/dashboard";
 }
+
+/** The menu section holding the page at pathname ("/bids/123" → "sales"), or null. */
+export function sectionFor(sections: NavSection[], pathname: string): NavSectionKey | null {
+  for (const s of sections) {
+    if (s.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))) return s.key;
+  }
+  return null;
+}
