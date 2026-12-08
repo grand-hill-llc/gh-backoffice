@@ -20,7 +20,7 @@ import StatusSteps from "../../components/StatusSteps";
 import LeadActivityPanel from "./LeadActivityPanel";
 import MetaReply from "./MetaReply";
 import type { MetaConversation } from "../../lib/metaReplies";
-import { FollowUpNote, LeadStatusTag, SourceLabel, useOwners } from "./leadShared";
+import { FollowUpNote, LeadStatusTag, SourceLabel, useAuthors, useOwners } from "./leadShared";
 import { useTableChanges } from "../../lib/realtime";
 import { applyChange } from "../../lib/live";
 import { useT } from "../../i18n";
@@ -33,6 +33,7 @@ export default function LeadDetail() {
   const t = useT();
   const navigate = useNavigate();
   const owners = useOwners();
+  const authors = useAuthors();
   // An outside reviewer (0023) works the lead but can't convert or delete it.
   const reviewer = useAuth().profile?.role === "reviewer";
   const [lead, setLead] = useState<Lead | null>(null);
@@ -308,7 +309,7 @@ export default function LeadDetail() {
           leadId={lead.id}
           canDelete={!reviewer}
           activities={activities}
-          owners={owners}
+          owners={authors}
           composer={chat && <MetaReply conversation={chat} onSent={onReplySent} />}
           onAdded={onActivityAdded}
           onRemoved={(aid) => setActivities((list) => list.filter((x) => x.id !== aid))}
