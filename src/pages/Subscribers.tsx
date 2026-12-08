@@ -183,7 +183,7 @@ export default function Subscribers() {
             <EmptyState title={s.noMatchTitle}>{s.noMatchBody}</EmptyState>
           ) : (
             <div className="table-wrap">
-              <table className="gh-table">
+              <table className="gh-table subscribers-table">
                 <thead>
                   <tr>
                     <th scope="col">{s.colContact}</th>
@@ -203,9 +203,9 @@ export default function Subscribers() {
                           <a href={`mailto:${x.email}`}>{x.email}</a>
                         </span>
                       </td>
-                      <td>{cardName(x.card)}</td>
-                      <td className="nowrap">{formatDate(x.consented_at, t.locale)}</td>
-                      <td>
+                      <td className="sub-card" data-label={s.colCard}>{cardName(x.card)}</td>
+                      <td className="sub-date nowrap" data-label={s.colSince}>{formatDate(x.consented_at, t.locale)}</td>
+                      <td className="sub-status">
                         {x.unsubscribed_at ? (
                           <span title={s.unsubscribedOn(formatDate(x.unsubscribed_at, t.locale))}><Tag>{s.unsubscribed}</Tag></span>
                         ) : (
