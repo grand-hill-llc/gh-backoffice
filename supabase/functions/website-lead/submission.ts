@@ -93,3 +93,36 @@ export function leadFromSubmission(body: unknown, formName = "quote", lang: "es"
   return { name, email, phone: clean(data.phone, 50), location: clean(data.location, 200), interest, message };
 }
 
+
+export type CardSignup = {
+  /** Card slug, as in grandhillcorp.com/card/<slug>. */
+  card: string;
+  name: string;
+  email: string;
+  company: string | null;
+  /** Page path the form was sent from, e.g. /card/julio. */
+  page: string | null;
+};
+
+const CARD_RE = /^[a-z0-9-]{1,40}$/;
+
+/**
+ * Maps a "card-subscribe" submission (the "Stay in touch" form on grandhillcorp.com/card/<slug>).
+ * Returns null unless it is that form with a name, a valid email, a known-looking card and the
+ * consent box ticked: without consent nobody goes on the list.
+ */
+export function signupFromSubmission(body: unknown): CardSignup | null {
+  const sub = (body ?? {}) as { form_name?: string; data?: Record<string, unknown> };
+  if (sub.form_name !== "card-subscribe") return null;
+  const data = sub.data ?? {};
+
+  const consent = clean(data.consent, 20)?.toLowerCase();
+  if (consent !== "yes" && consent !== "on") return null;
+  const name = clean(data.name, 200);
+  const email = clean(data.email, 320)?.toLowerCase() ?? null;
+  const card = clean(data.source, 40)?.toLowerCase() ?? null;
+  if (!name || !email || !EMAIL_RE.test(email) || !card || !CARD_RE.test(card)) return null;
+
+  const page = clean(data.page, 200);
+  return { card, name, email, company: clean(data.company, 200), page: page && page.startsWith("/") ? page : null };
+}

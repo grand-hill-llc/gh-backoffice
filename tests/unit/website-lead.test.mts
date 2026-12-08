@@ -1,6 +1,6 @@
 // Website form → lead (supabase/functions/website-lead/submission.ts): Netlify's signature and the mapping.
 import { createHash, createHmac } from "node:crypto";
-import { leadFromSubmission, verifyNetlifySignature } from "../../supabase/functions/website-lead/submission.ts";
+import { leadFromSubmission, signupFromSubmission, verifyNetlifySignature } from "../../supabase/functions/website-lead/submission.ts";
 
 let pass = 0, fail = 0;
 const ok = (name: string, cond: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL", name); } };
@@ -41,6 +41,22 @@ ok("long name cut", (leadFromSubmission({ form_name: "quote", data: { name: "x".
 ok("no service", leadFromSubmission({ form_name: "quote", data: { name: "N" } })?.message.startsWith("Solicitud desde el sitio web:"));
 ok("note in English", leadFromSubmission(JSON.parse(body), "quote", "en")?.message.startsWith("Request from the website (Exterior painting):"));
 ok("note defaults to Spanish", leadFromSubmission(JSON.parse(body))?.message.startsWith("Solicitud desde el sitio web"));
+
+// Business card "Stay in touch" form.
+const card = (data: Record<string, unknown>) => ({ form_name: "card-subscribe", data: { name: "Ana Torres", email: "ANA@Example.com", company: "Torres Realty", source: "julio", page: "/card/julio", consent: "yes", ...data } });
+const s1 = signupFromSubmission(card({}));
+ok("signup: maps fields", s1?.card === "julio" && s1.name === "Ana Torres" && s1.email === "ana@example.com" && s1.company === "Torres Realty" && s1.page === "/card/julio");
+ok("signup: no consent ignored", signupFromSubmission(card({ consent: undefined })) === null);
+ok("signup: consent must be ticked", signupFromSubmission(card({ consent: "" })) === null && signupFromSubmission(card({ consent: "no" })) === null);
+ok("signup: checkbox 'on' accepted", signupFromSubmission(card({ consent: "on" }))?.email === "ana@example.com");
+ok("signup: email required and valid", signupFromSubmission(card({ email: "" })) === null && signupFromSubmission(card({ email: "nope" })) === null);
+ok("signup: name required", signupFromSubmission(card({ name: "  " })) === null);
+ok("signup: card slug checked", signupFromSubmission(card({ source: "../etc" })) === null && signupFromSubmission(card({ source: "" })) === null);
+ok("signup: card lowercased", signupFromSubmission(card({ source: "Adrian" }))?.card === "adrian");
+ok("signup: company optional", signupFromSubmission(card({ company: "" }))?.company === null);
+ok("signup: odd page dropped", signupFromSubmission(card({ page: "https://evil.example/x" }))?.page === null);
+ok("signup: only that form", signupFromSubmission({ ...card({}), form_name: "quote" }) === null && signupFromSubmission({ data: card({}).data }) === null);
+ok("quote mapping ignores card form", leadFromSubmission(card({})) === null);
 
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

@@ -63,6 +63,7 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    Por último `supabase/migrations/0018_meta_messages.sql` (mensajes de Messenger e Instagram como leads). Aplícala **antes** de desplegar `meta-webhook` (ver "Mensajes de Facebook e Instagram").
    Después `supabase/migrations/0019_meta_replies.sql` (responder esos mensajes desde el lead). Aplícala **antes** de desplegar la versión de `social-publish` que envía respuestas.
    Después `supabase/migrations/0020_meta_contact.sql` (nombre distinto para cada conversación y email o teléfono tomados del mensaje); luego vuelve a desplegar `meta-webhook`.
+   Después `supabase/migrations/0021_card_subscribers.sql` (suscriptores de las tarjetas de presentación como leads y lista de correo). Aplícala **antes** de desplegar la app y la versión de `website-lead` que la usa (ver "Suscriptores desde las tarjetas de presentación").
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -120,6 +121,23 @@ S=$(openssl rand -hex 32) && supabase secrets set NETLIFY_WEBHOOK_SECRET="$S" &&
 4. Envía una prueba desde `grandhillcorp.com/contact`. En segundos debe aparecer el lead en **Leads** y en **Seguimientos de leads** del Resumen.
 
 La notificación por correo de Netlify no se toca: sigue llegando igual.
+
+### Suscriptores desde las tarjetas de presentación
+
+Cada tarjeta tiene un código QR que abre `grandhillcorp.com/card/<persona>`. Ahí, el bloque "Stay in touch" envía el formulario `card-subscribe` de Netlify. La misma función `website-lead` lo recibe y, solo si la casilla de consentimiento está marcada:
+
+- agrega a la persona a **Suscriptores** (`/suscriptores`) con la fecha de su consentimiento. Si se suscribe de nuevo, se renueva el consentimiento y se anula una baja anterior;
+- crea un lead con origen **Tarjeta de presentación**, etapa **Nuevo**, seguimiento en 7 días y la suscripción en su historial, asignado a la persona de esa tarjeta. Si la tarjeta no tiene responsable, va al responsable de los leads del sitio web. Si ya hay un lead abierto con ese correo, la suscripción se anota en ese lead.
+
+En **Suscriptores** se ven los activos y las bajas, se marca una baja ("Dar de baja") y se descargan los activos en CSV para la herramienta de correo. Abajo, un super admin elige el responsable de cada tarjeta. Las tarjetas nuevas que se agreguen al sitio aparecen solas con su primera suscripción, sin responsable hasta que alguien lo elija.
+
+Para activarlo, después de aplicar la migración 0021:
+
+1. Vuelve a desplegar la función: `supabase functions deploy website-lead --no-verify-jwt`
+2. En Netlify, en el sitio **grandhillcorp.com**, agrega otra notificación igual a la del paso 3 de arriba (**HTTP POST request**, misma URL, mismo JWS secret token), pero con Form: **card-subscribe**.
+3. Haz una prueba desde `grandhillcorp.com/card/adrian` con un correo tuyo y la casilla marcada. Debe aparecer en **Suscriptores** y en **Leads**.
+
+Antes del primer envío de correos, revisa que cada correo incluya un enlace para darse de baja; la página del sitio lo promete ("Unsubscribe anytime"). Las bajas que lleguen por otra vía se marcan a mano en **Suscriptores**.
 
 Para que los leads de la web vayan a otra persona, cámbiala en **Configuración > Leads del sitio web**. El secreto `WEBSITE_LEAD_OWNER` solo se usa si la migración 0007 no está aplicada.
 
