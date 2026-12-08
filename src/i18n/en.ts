@@ -4,7 +4,7 @@ import type { Dict } from "./es";
 
 /** ["email", "phone", "location"] -> "email, phone or location". */
 function listEn(items: string[]): string {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 const en: Dict = {
@@ -21,7 +21,7 @@ const en: Dict = {
     no: "No",
     signOut: "Sign out",
     none: "—",
-    missingDetails: (labels: string[]) => `No ${listEn(labels)}.`,
+    missingDetails: (labels: string[]) => `Missing: ${listEn(labels)}.`,
     completeDetails: "Complete",
   },
   prefs: {
@@ -762,6 +762,8 @@ const en: Dict = {
     mine: "Mine",
     views: { open: "Open", converted: "Converted", lost: "Lost", all: "All" },
     count: (n: number) => `${n} lead${n === 1 ? "" : "s"}`,
+    newsCount: (n: number) => (n === 1 ? "1 lead with news" : `${n} leads with news`),
+    hasNews: "Unseen news",
     noMatchTitle: "No leads match",
     noMatchBody: "Change the search, the owner or the view.",
     statuses: { new: "New", contacted: "Contacted", qualified: "Qualified", converted: "Converted", lost: "Lost" },

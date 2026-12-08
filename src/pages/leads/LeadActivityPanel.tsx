@@ -77,32 +77,35 @@ export default function LeadActivityPanel({ leadId, activities, owners, onAdded,
       {sorted.length === 0 ? (
         !adding && !composer && <p className="panel-empty">{t.leads.noActivities}</p>
       ) : (
-        <ol className="timeline">
-          {sorted.map((a) => (
-            <li key={a.id} className={`timeline-item is-${a.kind}`}>
-              <div className="timeline-head">
-                <span className="timeline-kind">{t.leads.kinds[a.kind]}</span>
-                <time dateTime={a.occurred_at} title={dateTime(a.occurred_at)}>
-                  {relativeTime(a.occurred_at, t.locale)}
-                </time>
-                {a.created_by && <span className="gh-muted">{t.leads.by(ownerName(owners.find((o) => o.id === a.created_by)))}</span>}
-              </div>
-              <p className="timeline-text">{a.summary}</p>
-              <div className="timeline-actions">
-                {pendingDelete === a.id ? (
-                  <>
-                    <button className="text-btn is-danger" type="button" onClick={() => remove(a)}>{t.common.confirm}</button>
-                    <button className="text-btn" type="button" onClick={() => setPendingDelete(null)}>{t.common.no}</button>
-                  </>
-                ) : (
-                  <button className="text-btn" type="button" onClick={() => setPendingDelete(a.id)} aria-label={t.leads.deleteActivityLabel(t.leads.kinds[a.kind])}>
-                    {t.common.delete}
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
+        // Long histories scroll inside the panel, newest on top, so the page doesn't grow without end.
+        <div className="timeline-scroll" tabIndex={0} role="region" aria-label={t.leads.activity}>
+          <ol className="timeline">
+            {sorted.map((a) => (
+              <li key={a.id} className={`timeline-item is-${a.kind}`}>
+                <div className="timeline-head">
+                  <span className="timeline-kind">{t.leads.kinds[a.kind]}</span>
+                  <time dateTime={a.occurred_at} title={dateTime(a.occurred_at)}>
+                    {relativeTime(a.occurred_at, t.locale)}
+                  </time>
+                  {a.created_by && <span className="gh-muted">{t.leads.by(ownerName(owners.find((o) => o.id === a.created_by)))}</span>}
+                </div>
+                <p className="timeline-text">{a.summary}</p>
+                <div className="timeline-actions">
+                  {pendingDelete === a.id ? (
+                    <>
+                      <button className="text-btn is-danger" type="button" onClick={() => remove(a)}>{t.common.confirm}</button>
+                      <button className="text-btn" type="button" onClick={() => setPendingDelete(null)}>{t.common.no}</button>
+                    </>
+                  ) : (
+                    <button className="text-btn" type="button" onClick={() => setPendingDelete(a.id)} aria-label={t.leads.deleteActivityLabel(t.leads.kinds[a.kind])}>
+                      {t.common.delete}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </Panel>
   );
