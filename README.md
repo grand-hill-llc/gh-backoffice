@@ -276,7 +276,7 @@ Meta solo comparte el nombre de quien escribe (y su @usuario en Instagram) cuand
 
 - Sin nombre, el lead se llama **"Messenger · 4821"** o **"Instagram · 0937"** (final del identificador que Meta da a cada persona), distinto para cada conversación. Cuando el nombre llega en un mensaje posterior, reemplaza ese nombre provisional; nunca un nombre que el equipo escribió.
 - Si la persona escribe su email o teléfono en un mensaje, se llena el campo del lead que esté vacío.
-- En Messenger, la caja de respuesta tiene **Incluir botones para que comparta su email y teléfono**: Messenger le muestra su propio email y teléfono, y al tocarlos llegan como mensaje y llenan el lead. Instagram no tiene estos botones; ahí, pídelos en el texto.
+- En Messenger, la caja de respuesta tiene **Incluir botones para que comparta su email y teléfono**: Messenger le muestra su propio email y teléfono, y al tocarlos llegan como mensaje y llenan el lead. Messenger quita los demás botones en cuanto la persona toca uno, así que `meta-webhook` le pide en automático el dato que aún falta, con su propio botón ("¡Gracias! ¿Y tu teléfono? / Thanks! And your phone number?"), y lo anota en el historial. Solo lo hace tras tocar uno de estos botones, nunca por un mensaje escrito. Instagram no tiene estos botones; ahí, pídelos en el texto.
 - En Instagram, el @usuario del encabezado del lead abre su perfil.
 
 Para activarlo: aplica `0020_meta_contact.sql` y vuelve a desplegar `meta-webhook` y `social-publish`:

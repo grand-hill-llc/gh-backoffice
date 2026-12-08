@@ -35,6 +35,10 @@ ok("bad date", replyBlocked("instagram", "Hola", "nope", now) === "reply_window_
   await sendReply(graph, "PAGE", "PSID", "¿Nos compartes tu contacto?", true);
   const qr = JSON.parse(calls[1].params.message).quick_replies;
   ok("email and phone buttons", qr?.map((x: { content_type: string }) => x.content_type).join() === "user_email,user_phone_number");
+  await sendReply(graph, "PAGE", "PSID", "¿Y tu teléfono?", "phone");
+  ok("only the phone button", JSON.parse(calls[2].params.message).quick_replies?.map((x: { content_type: string }) => x.content_type).join() === "user_phone_number");
+  await sendReply(graph, "PAGE", "PSID", "¿Y tu email?", "email");
+  ok("only the email button", JSON.parse(calls[3].params.message).quick_replies?.map((x: { content_type: string }) => x.content_type).join() === "user_email");
 }
 {
   const graph: Graph = async () => ({});
@@ -52,6 +56,8 @@ ok("unknown error kept", replyError("Something else (1)") === "Something else (1
 ok("summary es", replySummary("instagram", " Hola Ana ", "es") === "Respuesta por Instagram: Hola Ana");
 ok("summary en", replySummary("facebook", "Hi", "en") === "Facebook reply: Hi");
 ok("summary notes the buttons", replySummary("facebook", "Hola", "es", true) === "Respuesta por Facebook: Hola [pidió email y teléfono]");
+ok("summary notes the phone button", replySummary("facebook", "¿Y tu teléfono?", "es", "phone") === "Respuesta por Facebook: ¿Y tu teléfono? [pidió teléfono]");
+ok("summary notes the email button en", replySummary("facebook", "Email?", "en", "email") === "Facebook reply: Email? [asked for email]");
 
 // The app shows the same window as the function checks.
 ok("deadline 24 h after", replyDeadline(hoursAgo(2), now)?.toISOString() === new Date(now + 22 * 3600_000).toISOString());

@@ -2,7 +2,9 @@
 //
 // Receives Meta's messaging webhooks for the Grand Hill Page (Messenger) and the Instagram account,
 // and turns each person who writes into a lead (migration 0018, public.ingest_meta_message). An email or
-// phone written in the message fills the lead's contact details (0020).
+// phone written in the message fills the lead's contact details (0020). When the person taps one of
+// the Messenger "share my email / phone" buttons and the lead still lacks the other detail, it asks
+// for that one with its own button (Messenger hides the other button once one is tapped).
 //
 //   GET   Meta's one-time check when the webhook is configured: answers hub.challenge when
 //         hub.verify_token matches META_VERIFY_TOKEN.
@@ -13,8 +15,9 @@
 // Setup: README ("Mensajes de Facebook e Instagram").
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { GRAPH_VERSION } from "../social-publish/meta.ts";
-import { contactFrom, leadName, parseMessages, summarize, verifySignature } from "./webhook.ts";
+import { GRAPH_VERSION, PublishError } from "../social-publish/meta.ts";
+import { replySummary, sendReply } from "../social-publish/replies.ts";
+import { CONTACT_FOLLOW_UP, contactFrom, leadName, nextContactAsk, parseMessages, summarize, verifySignature } from "./webhook.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -30,6 +33,17 @@ async function graphGet(path: string, params: Record<string, string>, token: str
   } catch {
     return null;
   }
+}
+
+async function graphPost(path: string, params: Record<string, string>, token: string): Promise<Record<string, unknown>> {
+  const res = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${path}`, {
+    method: "POST",
+    body: new URLSearchParams({ ...params, access_token: token }),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const err = data.error as { message?: string } | undefined;
+  if (!res.ok || err) throw new PublishError(err?.message ?? `http_${res.status}`);
+  return data;
 }
 
 Deno.serve(async (req) => {
@@ -91,7 +105,7 @@ Deno.serve(async (req) => {
     }
     const name = leadName(profile as Parameters<typeof leadName>[0]);
     const contact = contactFrom(m.text);
-    const { error } = await db.rpc("ingest_meta_message", {
+    const { data: ingested, error } = await db.rpc("ingest_meta_message", {
       p_channel: m.channel,
       p_sender_id: m.senderId,
       p_mid: m.mid,
@@ -103,7 +117,43 @@ Deno.serve(async (req) => {
       p_email: contact.email,
       p_phone: contact.phone,
     });
-    if (error) failed++;
+    if (error) {
+      failed++;
+      continue;
+    }
+
+    // A tapped contact button: ask for the detail still missing. Best effort, never fails the batch.
+    const leadId = (ingested as { lead_id?: string }[] | null)?.[0]?.lead_id;
+    if (m.quickReply && leadId) {
+      try {
+        const { data: lead } = await db.from("leads").select("email, phone").eq("id", leadId).maybeSingle();
+        const ask = nextContactAsk(m, lead);
+        const token = ask ? await getPageToken() : null;
+        const pageId = Deno.env.get("META_PAGE_ID");
+        if (ask && token && pageId) {
+          const text = CONTACT_FOLLOW_UP[ask];
+          const graph = (method: "GET" | "POST", path: string, params: Record<string, string> = {}) =>
+            method === "POST" ? graphPost(path, params, token) : graphGet(path, params, token).then((d) => d ?? {});
+          const mid = await sendReply(graph, pageId, m.senderId, text, ask);
+          const { data: conv } = await db
+            .from("meta_conversations")
+            .select("id")
+            .eq("channel", m.channel)
+            .eq("sender_id", m.senderId)
+            .maybeSingle();
+          if (conv) {
+            await db.rpc("record_meta_reply", {
+              p_conversation: conv.id,
+              p_mid: mid,
+              p_summary: replySummary(m.channel, text, lang, ask),
+              p_user: null,
+            });
+          }
+        }
+      } catch {
+        // The lead already has what the person shared; the team can still ask by hand.
+      }
+    }
   }
 
   // A failure makes Meta send the batch again later; messages already recorded are skipped then.

@@ -9,6 +9,7 @@ export type IncomingMessage = {
   text: string;
   attachments: string[]; // Meta's attachment types: image, video, audio, file, share, story_mention…
   storyReply: boolean;
+  quickReply: string | null; // payload of a tapped quick reply (the email or phone, for our contact buttons)
   sentAt: string | null; // ISO
 };
 
@@ -47,6 +48,7 @@ export function parseMessages(body: unknown): IncomingMessage[] {
         text,
         attachments,
         storyReply: !!m.reply_to?.story,
+        quickReply: typeof m.quick_reply?.payload === "string" ? m.quick_reply.payload : null,
         sentAt: typeof ev.timestamp === "number" ? new Date(ev.timestamp).toISOString() : null,
       });
     }
@@ -104,3 +106,27 @@ export function contactFrom(text: string): { email: string | null; phone: string
   }
   return { email, phone };
 }
+
+/**
+ * Messenger hides the other quick replies once one is tapped, so a person who shares their email
+ * never sees the phone button (and the other way round). When they tap one of our contact buttons
+ * and the lead still lacks the other detail, this says which to ask for next. Only tapped buttons
+ * count, so a typed message never triggers an automatic reply, and answering the follow-up fills
+ * the last gap, so it can't loop.
+ */
+export function nextContactAsk(
+  m: Pick<IncomingMessage, "channel" | "quickReply">,
+  lead: { email: string | null; phone: string | null } | null,
+): "email" | "phone" | null {
+  if (m.channel !== "facebook" || !m.quickReply || !lead) return null;
+  const shared = contactFrom(m.quickReply);
+  if (shared.email && !lead.phone?.trim()) return "phone";
+  if (!shared.email && shared.phone && !lead.email?.trim()) return "email";
+  return null;
+}
+
+/** The follow-up message, in both languages since we don't know the person's. */
+export const CONTACT_FOLLOW_UP = {
+  phone: "¡Gracias! ¿Y tu teléfono? / Thanks! And your phone number?",
+  email: "¡Gracias! ¿Y tu email? / Thanks! And your email?",
+};

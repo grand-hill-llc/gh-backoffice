@@ -26,11 +26,19 @@ export const CONTACT_QUICK_REPLIES = [{ content_type: "user_email" }, { content_
 
 /**
  * Sends the text with the Page token; Instagram messages go through the same Page endpoint.
- * askContact (Messenger only) adds the email and phone buttons. Returns Meta's message id.
+ * askContact (Messenger only) adds the email and phone buttons, true for both or "email" / "phone"
+ * for one. Returns Meta's message id.
  */
-export async function sendReply(graph: Graph, pageId: string, recipientId: string, text: string, askContact = false): Promise<string> {
+export async function sendReply(
+  graph: Graph,
+  pageId: string,
+  recipientId: string,
+  text: string,
+  askContact: boolean | "email" | "phone" = false,
+): Promise<string> {
   const message: Record<string, unknown> = { text: text.trim() };
-  if (askContact) message.quick_replies = CONTACT_QUICK_REPLIES;
+  if (askContact === true) message.quick_replies = CONTACT_QUICK_REPLIES;
+  else if (askContact) message.quick_replies = [CONTACT_QUICK_REPLIES[askContact === "email" ? 0 : 1]];
   const r = await graph("POST", `${pageId}/messages`, {
     recipient: JSON.stringify({ id: recipientId }),
     messaging_type: "RESPONSE",
@@ -54,9 +62,18 @@ const PREFIX = {
   es: { facebook: "Respuesta por Facebook", instagram: "Respuesta por Instagram" },
   en: { facebook: "Facebook reply", instagram: "Instagram reply" },
 };
-const ASKED = { es: "[pidió email y teléfono]", en: "[asked for email and phone]" };
+const ASKED = {
+  es: { both: "[pidió email y teléfono]", email: "[pidió email]", phone: "[pidió teléfono]" },
+  en: { both: "[asked for email and phone]", email: "[asked for email]", phone: "[asked for phone]" },
+};
 
 /** What goes in the lead's history: "Respuesta por Instagram: Hola Ana…". */
-export function replySummary(channel: Channel, text: string, lang: "es" | "en" = "es", askContact = false): string {
-  return `${PREFIX[lang][channel]}: ${text.trim()}${askContact ? ` ${ASKED[lang]}` : ""}`.slice(0, 4000);
+export function replySummary(
+  channel: Channel,
+  text: string,
+  lang: "es" | "en" = "es",
+  askContact: boolean | "email" | "phone" = false,
+): string {
+  const note = askContact ? ` ${ASKED[lang][askContact === true ? "both" : askContact]}` : "";
+  return `${PREFIX[lang][channel]}: ${text.trim()}${note}`.slice(0, 4000);
 }
