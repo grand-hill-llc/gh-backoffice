@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 import { PageHeader, Tag } from "../components/ui";
 import { AlertCircleIcon, CheckCircleIcon, TrashIcon } from "./Icons";
 
-const ROLES: Role[] = ["super_admin", "admin", "subcontractor"];
+const ROLES: Role[] = ["super_admin", "admin", "subcontractor", "reviewer"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FUNCTION = "admin-users";
 

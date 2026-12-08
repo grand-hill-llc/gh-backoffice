@@ -32,7 +32,7 @@ const en: Dict = {
     langShort: { es: "ES", en: "EN" },
     accountMenu: "Account menu",
   },
-  roles: { super_admin: "Super admin", admin: "Admin", subcontractor: "Subcontractor" },
+  roles: { super_admin: "Super admin", admin: "Admin", subcontractor: "Subcontractor", reviewer: "Reviewer" },
   nav: {
     main: "Main",
     menu: "Menu",
@@ -50,6 +50,7 @@ const en: Dict = {
     settings: "Settings",
     portal: "My company",
   },
+  navSections: { sales: "Sales", operations: "Operations", marketing: "Marketing", admin: "Admin" },
   auth: {
     brandHeadline: "Projects, subcontractors and bids in one place",
     brandNote: "Internal team access.",
@@ -139,6 +140,7 @@ const en: Dict = {
       super_admin: "Everything, including the team and roles.",
       admin: "Bids, clients, subcontractors and projects. Can't change roles.",
       subcontractor: "Only their own company and documents, in the portal.",
+      reviewer: "Leads only: sees them, replies to messages and adds notes. For outside reviewers such as Meta."
     },
     you: "You",
     statusActive: (date: string) => `Last signed in ${date}`,

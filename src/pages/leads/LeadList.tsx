@@ -32,7 +32,8 @@ function sortFor(view: View) {
 export default function LeadList() {
   const t = useT();
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
+  const reviewer = profile?.role === "reviewer";
   const owners = useOwners();
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [lastActivity, setLastActivity] = useState<Map<string, string>>(new Map());
@@ -106,9 +107,11 @@ export default function LeadList() {
     <>
       <div className="page-header-row">
         <PageHeader eyebrow={t.leads.eyebrow} title={t.leads.title} description={t.leads.description} />
-        <Link className="gh-btn gh-btn-primary" to="/leads/nuevo">
-          {t.leads.newLead}
-        </Link>
+        {!reviewer && (
+          <Link className="gh-btn gh-btn-primary" to="/leads/nuevo">
+            {t.leads.newLead}
+          </Link>
+        )}
       </div>
 
       {error !== "none" ? (

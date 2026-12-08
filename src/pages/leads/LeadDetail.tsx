@@ -20,10 +20,11 @@ import StatusSteps from "../../components/StatusSteps";
 import LeadActivityPanel from "./LeadActivityPanel";
 import MetaReply from "./MetaReply";
 import type { MetaConversation } from "../../lib/metaReplies";
-import { FollowUpNote, LeadStatusTag, SourceLabel, useOwners } from "./leadShared";
+import { FollowUpNote, LeadStatusTag, SourceLabel, useAuthors, useOwners } from "./leadShared";
 import { useTableChanges } from "../../lib/realtime";
 import { applyChange } from "../../lib/live";
 import { useT } from "../../i18n";
+import { useAuth } from "../../auth/AuthProvider";
 
 type Msg = { ok: boolean; text: string } | null;
 
@@ -32,6 +33,9 @@ export default function LeadDetail() {
   const t = useT();
   const navigate = useNavigate();
   const owners = useOwners();
+  const authors = useAuthors();
+  // An outside reviewer (0023) works the lead but can't convert or delete it.
+  const reviewer = useAuth().profile?.role === "reviewer";
   const [lead, setLead] = useState<Lead | null>(null);
   const [activities, setActivities] = useState<LeadActivity[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
@@ -183,7 +187,7 @@ export default function LeadDetail() {
         <div className="detail-title-row">
           <h1 className="gh-h2">{lead.name}</h1>
           <div className="detail-actions">
-            {isOpen && (
+            {isOpen && !reviewer && (
               <Link
                 className={`gh-btn gh-btn-sm ${lead.status === "qualified" ? "gh-btn-primary" : "gh-btn-secondary"}`}
                 to={`/leads/${lead.id}/convertir`}
@@ -303,14 +307,16 @@ export default function LeadDetail() {
 
         <LeadActivityPanel
           leadId={lead.id}
+          canDelete={!reviewer}
           activities={activities}
-          owners={owners}
+          owners={authors}
           composer={chat && <MetaReply conversation={chat} onSent={onReplySent} />}
           onAdded={onActivityAdded}
           onRemoved={(aid) => setActivities((list) => list.filter((x) => x.id !== aid))}
         />
       </div>
 
+      {!reviewer && (
       <DeleteZone
         label={t.leads.deleteLead}
         message={t.leads.deleteConfirm(lead.name)}
@@ -321,6 +327,7 @@ export default function LeadDetail() {
         busy={deleting}
         onConfirm={onDelete}
       />
+      )}
     </>
   );
 }

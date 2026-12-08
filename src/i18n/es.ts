@@ -30,7 +30,7 @@ const es = {
     langShort: { es: "ES", en: "EN" },
     accountMenu: "Menú de cuenta",
   },
-  roles: { super_admin: "Super admin", admin: "Admin", subcontractor: "Subcontratista" },
+  roles: { super_admin: "Super admin", admin: "Admin", subcontractor: "Subcontratista", reviewer: "Revisor" },
   nav: {
     main: "Principal",
     menu: "Menú",
@@ -48,6 +48,7 @@ const es = {
     settings: "Configuración",
     portal: "Mi empresa",
   },
+  navSections: { sales: "Ventas", operations: "Obras", marketing: "Marketing", admin: "Administración" },
   auth: {
     brandHeadline: "Proyectos, subcontratistas y cotizaciones en un solo lugar",
     brandNote: "Acceso interno del equipo.",
@@ -137,6 +138,7 @@ const es = {
       super_admin: "Todo, incluido el equipo y los roles.",
       admin: "Bids, clientes, subcontratistas y proyectos. No cambia roles.",
       subcontractor: "Solo su empresa y sus documentos, en el portal.",
+      reviewer: "Solo leads: los ve, responde mensajes y anota. Para revisores externos como Meta."
     },
     you: "Tú",
     statusActive: (date: string) => `Último ingreso ${date}`,

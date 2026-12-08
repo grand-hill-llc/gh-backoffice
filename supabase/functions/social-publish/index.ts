@@ -97,7 +97,9 @@ Deno.serve(async (req) => {
     const { data: caller } = await db.auth.getUser(token);
     if (!caller?.user) return json({ error: "unauthorized" }, 401);
     const { data: me } = await db.from("profiles").select("role").eq("id", caller.user.id).maybeSingle();
-    if (me?.role !== "super_admin" && me?.role !== "admin") return json({ error: "forbidden" }, 403);
+    // Staff do everything here; an outside reviewer (migration 0023) only replies from a lead.
+    const staff = me?.role === "super_admin" || me?.role === "admin";
+    if (!staff && !(me?.role === "reviewer" && body.action === "reply_message")) return json({ error: "forbidden" }, 403);
 
     if (body.action === "status") {
       try {

@@ -34,13 +34,23 @@ export function FollowUpNote({ lead, today }: { lead: Pick<Lead, "status" | "nex
 
 /** Staff who can own leads (super admins and admins). */
 export function useOwners(): Owner[] {
+  return useProfiles(["super_admin", "admin"]);
+}
+
+/** Who can write in a lead's history: staff and reviewers. RLS shows a reviewer only staff and itself. */
+export function useAuthors(): Owner[] {
+  return useProfiles(["super_admin", "admin", "reviewer"]);
+}
+
+function useProfiles(roles: string[]): Owner[] {
   const [owners, setOwners] = useState<Owner[]>([]);
+  const key = roles.join(",");
   useEffect(() => {
     let active = true;
     supabase
       .from("profiles")
       .select("id, full_name, email")
-      .in("role", ["super_admin", "admin"])
+      .in("role", key.split(","))
       .order("full_name")
       .then(({ data }) => {
         if (active) setOwners((data ?? []) as Owner[]);
@@ -48,6 +58,6 @@ export function useOwners(): Owner[] {
     return () => {
       active = false;
     };
-  }, []);
+  }, [key]);
   return owners;
 }
