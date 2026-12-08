@@ -10,7 +10,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ROLES = ["super_admin", "admin", "subcontractor"] as const;
+const ROLES = ["super_admin", "admin", "subcontractor", "reviewer"] as const; // reviewer: migration 0023
 type Role = (typeof ROLES)[number];
 
 const cors = {

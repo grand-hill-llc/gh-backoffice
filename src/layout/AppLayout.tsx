@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { Logo } from "../components/ui";
 import UserMenu from "./UserMenu";
 import { useT } from "../i18n";
-import { NAV, STAFF } from "../lib/roles";
+import { LEAD_ROLES, navFor } from "../lib/roles";
 import { LeadNewsProvider, useLeadNews } from "../lib/leadNews";
 
 /** How many leads have news, next to Leads in the menu. */
@@ -25,11 +25,11 @@ export default function AppLayout() {
   const [open, setOpen] = useState(false);
   if (!profile) return null;
 
-  const items = NAV.filter((i) => i.roles.includes(profile.role));
+  const sections = navFor(profile.role);
   const who = profile.full_name || session?.user.email || "";
 
   return (
-    <LeadNewsProvider enabled={STAFF.includes(profile.role)}>
+    <LeadNewsProvider enabled={LEAD_ROLES.includes(profile.role)}>
       <div className="app gh">
         <div className="app-topbar gh-inverse">
           <Logo surface="inverse" height={28} />
@@ -50,17 +50,26 @@ export default function AppLayout() {
             <Logo surface="inverse" height={34} className="sidebar-mark" />
             <p className="gh-label sidebar-label">{t.common.backOffice}</p>
             <nav aria-label={t.nav.main}>
-              <ul className="nav-list">
-                {items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink to={item.to} className="nav-link" onClick={() => setOpen(false)}>
-                      <span className="gh-square nav-dot" aria-hidden="true" />
-                      {t.nav[item.key]}
-                      {item.key === "leads" && <LeadsBadge />}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
+              {sections.map((section, i) => (
+              <div className="nav-section" key={section.key ?? `top-${i}`}>
+                {section.key && (
+                  <p className="nav-section-title" id={`nav-${section.key}`}>
+                    {t.navSections[section.key]}
+                  </p>
+                )}
+                <ul className="nav-list" aria-labelledby={section.key ? `nav-${section.key}` : undefined}>
+                  {section.items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink to={item.to} className="nav-link" onClick={() => setOpen(false)}>
+                        <span className="gh-square nav-dot" aria-hidden="true" />
+                        {t.nav[item.key]}
+                        {item.key === "leads" && <LeadsBadge />}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             </nav>
           </div>
 

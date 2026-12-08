@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { RequireAuth, RequireRole } from "./auth/RequireAuth";
-import { homeFor, STAFF } from "./lib/roles";
+import { homeFor, LEAD_ROLES, STAFF } from "./lib/roles";
 import AppLayout from "./layout/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
@@ -56,12 +56,16 @@ export default function App() {
             <Route element={<AppLayout />}>
               <Route index element={<Home />} />
 
-              <Route element={<RequireRole allow={STAFF} />}>
-                <Route path="/dashboard" element={<Dashboard />} />
+              {/* Leads: also the outside reviewer (0023), who can't create or convert them. */}
+              <Route element={<RequireRole allow={LEAD_ROLES} />}>
                 <Route path="/leads" element={<LeadList />} />
-                <Route path="/leads/nuevo" element={<LeadForm />} />
                 <Route path="/leads/:id" element={<LeadDetail />} />
                 <Route path="/leads/:id/editar" element={<LeadForm />} />
+              </Route>
+
+              <Route element={<RequireRole allow={STAFF} />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/leads/nuevo" element={<LeadForm />} />
                 <Route path="/leads/:id/convertir" element={<LeadConvert />} />
                 <Route path="/suscriptores" element={<Subscribers />} />
                 <Route path="/bids" element={<BidList />} />

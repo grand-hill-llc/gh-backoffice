@@ -14,6 +14,8 @@ type Props = {
   onRemoved: (id: string) => void;
   /** Shown above the history, e.g. the reply box for a Messenger or Instagram lead. */
   composer?: ReactNode;
+  /** False for an outside reviewer (0023): the history can't be deleted. */
+  canDelete?: boolean;
 };
 
 /** "2026-11-20T14:05" for a datetime-local input, in local time. */
@@ -24,7 +26,7 @@ function localNow(): string {
 }
 
 /** Calls, messages, visits and notes about a lead, newest first. */
-export default function LeadActivityPanel({ leadId, activities, owners, onAdded, onRemoved, composer }: Props) {
+export default function LeadActivityPanel({ leadId, activities, owners, onAdded, onRemoved, composer, canDelete = true }: Props) {
   const t = useT();
   // With nothing logged yet the form starts open, unless there is a reply box to start with.
   const [adding, setAdding] = useState(activities.length === 0 && !composer);
@@ -90,6 +92,7 @@ export default function LeadActivityPanel({ leadId, activities, owners, onAdded,
                   {a.created_by && <span className="gh-muted">{t.leads.by(ownerName(owners.find((o) => o.id === a.created_by)))}</span>}
                 </div>
                 <p className="timeline-text">{a.summary}</p>
+                {canDelete && (
                 <div className="timeline-actions">
                   {pendingDelete === a.id ? (
                     <>
@@ -102,6 +105,7 @@ export default function LeadActivityPanel({ leadId, activities, owners, onAdded,
                     </button>
                   )}
                 </div>
+                )}
               </li>
             ))}
           </ol>

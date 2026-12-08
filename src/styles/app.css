@@ -49,9 +49,16 @@
 }
 .sidebar-mark { display: inline-block; }
 .sidebar-label { margin-top: var(--space-2); font-size: 11px; letter-spacing: .22em; }
-.nav-list { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: grid; gap: 4px; }
+.nav-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.nav-section { margin-top: var(--space-4); }
+.nav-section:first-child { margin-top: var(--space-6); }
+.nav-section-title {
+  margin: 0 0 2px; font-family: var(--font-sans); font-size: 10px; line-height: 1; font-weight: 600;
+  letter-spacing: .22em; text-transform: uppercase; color: var(--ink-inverse-muted);
+  padding-left: 18px; /* lines up with the entries' text, after the 6px dot and 12px gap */
+}
 .nav-link {
-  display: flex; align-items: center; gap: 12px; padding: 12px 0;
+  display: flex; align-items: center; gap: 12px; padding: 10px 0;
   font-family: var(--font-sans); font-size: 13px; line-height: 1; font-weight: 500; letter-spacing: .14em; text-transform: uppercase;
   color: var(--ink-inverse-muted); text-decoration: none;
 }

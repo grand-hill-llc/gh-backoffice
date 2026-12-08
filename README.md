@@ -65,6 +65,11 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    Después `supabase/migrations/0020_meta_contact.sql` (nombre distinto para cada conversación y email o teléfono tomados del mensaje); luego vuelve a desplegar `meta-webhook`.
    Después `supabase/migrations/0021_card_subscribers.sql` (suscriptores de las tarjetas de presentación como leads y lista de correo). Aplícala **antes** de desplegar la app y la versión de `website-lead` que la usa (ver "Suscriptores desde las tarjetas de presentación").
    Después `supabase/migrations/0022_leads_realtime.sql` (los leads se actualizan solos con Supabase Realtime: mensajes nuevos en el lead abierto, la lista y un contador junto a Leads en el menú). Aplícala **antes** de desplegar la app; sin ella la app funciona igual, pero hay que recargar.
+   Después `supabase/migrations/0023_reviewer_role.sql` (rol **Revisor** para revisores externos como Meta: solo leads). Aplícala y luego vuelve a desplegar `admin-users` (acepta el rol) y `social-publish` (deja responder al revisor):
+   ```bash
+   supabase functions deploy admin-users
+   supabase functions deploy social-publish --no-verify-jwt
+   ```
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -72,6 +77,7 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
 | `super_admin` | Todo, incluida la gestión del equipo y los roles, y la **Configuración** (`/configuracion`) |
 | `admin` | Bids, clientes, subcontratistas y proyectos; no cambia roles |
 | `subcontractor` | Solo su portal (`/portal`): su empresa, sus documentos, sus trabajos y sus pagos. Sube documentos para aprobación y edita su contacto |
+| `reviewer` | Solo **Leads** (migración 0023): los ve con su historial, cambia etapa y seguimiento, anota y responde mensajes de Messenger e Instagram. No crea, convierte ni borra leads, y la base de datos le cierra todo lo demás (bids, clientes, proyectos, subcontratistas, contenido, configuración). Para revisores externos como Meta App Review; quítale el acceso al terminar |
 
 Un usuario sin fila en `profiles` inicia sesión pero no ve nada. La seguridad real vive en las políticas RLS de Postgres; el menú solo refleja lo que cada rol puede hacer.
 
