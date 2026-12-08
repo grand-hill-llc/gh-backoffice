@@ -1,14 +1,14 @@
 // Leads (CRM): types mirroring supabase/migrations/0003_leads.sql. Labels in src/i18n (leads.*).
 
 export type LeadStatus = "new" | "contacted" | "qualified" | "converted" | "lost";
-export type LeadSource = "website" | "instagram" | "facebook" | "whatsapp" | "referral" | "other";
+export type LeadSource = "website" | "business_card" | "instagram" | "facebook" | "whatsapp" | "referral" | "other";
 export type ActivityKind = "call" | "email" | "message" | "meeting" | "note";
 
 /** Pipeline order. "converted" is reached by converting the lead into a client + bid, not picked by hand. */
 export const LEAD_STATUSES: LeadStatus[] = ["new", "contacted", "qualified", "converted", "lost"];
 export const PICKABLE_STATUSES: LeadStatus[] = ["new", "contacted", "qualified", "lost"];
 export const OPEN_LEAD_STATUSES: LeadStatus[] = ["new", "contacted", "qualified"];
-export const LEAD_SOURCES: LeadSource[] = ["website", "instagram", "facebook", "whatsapp", "referral", "other"];
+export const LEAD_SOURCES: LeadSource[] = ["website", "business_card", "instagram", "facebook", "whatsapp", "referral", "other"];
 export const ACTIVITY_KINDS: ActivityKind[] = ["call", "message", "email", "meeting", "note"];
 
 export type Lead = {

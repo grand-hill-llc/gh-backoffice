@@ -930,3 +930,10 @@
 .meta-reply-foot { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .meta-reply-foot p { flex: 1 1 auto; }
 .meta-reply-foot a, .meta-reply > p a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+/* Subscribers: who owns each business card (Suscriptores page). */
+.subscribers-cards { margin-top: var(--space-6); max-width: 640px; }
+.subscribers-cards .panel-body > p { margin: 0 0 var(--space-2); }
+.subscribers-cards .fact dd { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.subscribers-cards .gh-select { max-width: 320px; }
+.subscribers-cards .is-danger { color: var(--danger); }
