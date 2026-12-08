@@ -937,3 +937,22 @@
 .subscribers-cards .fact dd { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .subscribers-cards .gh-select { max-width: 320px; }
 .subscribers-cards .is-danger { color: var(--danger); }
+/* Narrow screens: each subscriber becomes a small card (contact; card and consent date; status and
+   actions), so the lead link and unsubscribe stay in view instead of scrolling off to the side. */
+@media (max-width: 720px) {
+  .subscribers-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .subscribers-table, .subscribers-table tbody { display: block; }
+  .subscribers-table tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-2);
+    padding: var(--space-2); border-bottom: var(--stroke-hairline) solid var(--line);
+  }
+  .subscribers-table tr:last-child { border-bottom: 0; }
+  .subscribers-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .subscribers-table .col-company { flex: 0 0 100%; overflow-wrap: anywhere; }
+  .subscribers-table .sub-card { flex: 1 1 auto; }
+  .subscribers-table .sub-date, .subscribers-table .sub-status { flex: 0 0 auto; }
+  .subscribers-table .sub-card, .subscribers-table .sub-date { font-size: 13px; color: var(--ink-muted); }
+  .subscribers-table .sub-card::before, .subscribers-table .sub-date::before { content: attr(data-label) ": "; }
+  .subscribers-table .row-actions { flex: 1 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+  .subscribers-table .row-actions .text-btn + .text-btn { margin-left: 0; }
+}
