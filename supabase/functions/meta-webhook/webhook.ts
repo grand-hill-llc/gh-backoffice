@@ -9,6 +9,7 @@ export type IncomingMessage = {
   text: string;
   attachments: string[]; // Meta's attachment types: image, video, audio, file, share, story_mention…
   storyReply: boolean;
+  quickReply: string | null; // payload of a tapped quick reply (the email or phone, for our contact buttons)
   sentAt: string | null; // ISO
 };
 
@@ -47,6 +48,7 @@ export function parseMessages(body: unknown): IncomingMessage[] {
         text,
         attachments,
         storyReply: !!m.reply_to?.story,
+        quickReply: typeof m.quick_reply?.payload === "string" ? m.quick_reply.payload : null,
         sentAt: typeof ev.timestamp === "number" ? new Date(ev.timestamp).toISOString() : null,
       });
     }
@@ -82,3 +84,49 @@ export function leadName(profile: { name?: string; first_name?: string; last_nam
   if (full) return full;
   return profile.username ? `@${profile.username}` : null;
 }
+
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/i;
+const PHONE = /\+?\(?\d[\d\s().-]{7,}\d/g;
+
+/**
+ * Email and phone the person wrote in a message ("mi correo es ana@x.com, cel 305 555 1234"),
+ * also what Messenger sends when they tap a "share my email / phone" quick reply.
+ * A phone is 10 to 15 digits, so prices, dates and zip codes don't count.
+ */
+export function contactFrom(text: string): { email: string | null; phone: string | null } {
+  const email = text.match(EMAIL)?.[0].toLowerCase() ?? null;
+  const rest = email ? text.replace(EMAIL, " ") : text;
+  let phone: string | null = null;
+  for (const m of rest.matchAll(PHONE)) {
+    const digits = m[0].replace(/\D/g, "");
+    if (digits.length >= 10 && digits.length <= 15) {
+      phone = m[0].trim().replace(/[\s.-]+$/, "");
+      break;
+    }
+  }
+  return { email, phone };
+}
+
+/**
+ * Messenger hides the other quick replies once one is tapped, so a person who shares their email
+ * never sees the phone button (and the other way round). When they tap one of our contact buttons
+ * and the lead still lacks the other detail, this says which to ask for next. Only tapped buttons
+ * count, so a typed message never triggers an automatic reply, and answering the follow-up fills
+ * the last gap, so it can't loop.
+ */
+export function nextContactAsk(
+  m: Pick<IncomingMessage, "channel" | "quickReply">,
+  lead: { email: string | null; phone: string | null } | null,
+): "email" | "phone" | null {
+  if (m.channel !== "facebook" || !m.quickReply || !lead) return null;
+  const shared = contactFrom(m.quickReply);
+  if (shared.email && !lead.phone?.trim()) return "phone";
+  if (!shared.email && shared.phone && !lead.email?.trim()) return "email";
+  return null;
+}
+
+/** The follow-up message, in both languages since we don't know the person's. */
+export const CONTACT_FOLLOW_UP = {
+  phone: "¡Gracias! ¿Y tu teléfono? / Thanks! And your phone number?",
+  email: "¡Gracias! ¿Y tu email? / Thanks! And your email?",
+};

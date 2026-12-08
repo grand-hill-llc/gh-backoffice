@@ -166,7 +166,9 @@ export default function LeadDetail() {
         <div className="detail-meta">
           {lead.company && <span className="gh-small">{lead.company}</span>}
           <span className="gh-small gh-muted"><SourceLabel source={lead.source} /></span>
-          {chat?.channel === "instagram" && chat.username && <span className="gh-small gh-muted">@{chat.username}</span>}
+          {chat?.channel === "instagram" && chat.username && (
+            <a className="gh-small" href={`https://www.instagram.com/${encodeURIComponent(chat.username)}/`} target="_blank" rel="noreferrer">@{chat.username}</a>
+          )}
           <span className="gh-small gh-muted">
             {t.leads.owner}: {lead.owner_id ? ownerName(owner) : t.leads.unassigned}
           </span>

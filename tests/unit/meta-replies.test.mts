@@ -31,6 +31,14 @@ ok("bad date", replyBlocked("instagram", "Hola", "nope", now) === "reply_window_
   ok("recipient", JSON.parse(calls[0].params.recipient).id === "PSID");
   ok("response type", calls[0].params.messaging_type === "RESPONSE");
   ok("trimmed text", JSON.parse(calls[0].params.message).text === "Hola Ana");
+  ok("no buttons by default", JSON.parse(calls[0].params.message).quick_replies === undefined);
+  await sendReply(graph, "PAGE", "PSID", "¿Nos compartes tu contacto?", true);
+  const qr = JSON.parse(calls[1].params.message).quick_replies;
+  ok("email and phone buttons", qr?.map((x: { content_type: string }) => x.content_type).join() === "user_email,user_phone_number");
+  await sendReply(graph, "PAGE", "PSID", "¿Y tu teléfono?", "phone");
+  ok("only the phone button", JSON.parse(calls[2].params.message).quick_replies?.map((x: { content_type: string }) => x.content_type).join() === "user_phone_number");
+  await sendReply(graph, "PAGE", "PSID", "¿Y tu email?", "email");
+  ok("only the email button", JSON.parse(calls[3].params.message).quick_replies?.map((x: { content_type: string }) => x.content_type).join() === "user_email");
 }
 {
   const graph: Graph = async () => ({});
@@ -41,11 +49,15 @@ ok("bad date", replyBlocked("instagram", "Hola", "nope", now) === "reply_window_
 
 ok("window error from Meta", replyError("(#10) This message is sent outside of allowed window. Learn more (10)") === "reply_window_closed");
 ok("other code 10 stays as Meta wrote it", replyError("(#10) Application does not have permission for this action (10)").startsWith("(#10) Application"));
+ok("before App Review", replyError("Cannot message users who are not admins, developers or testers of the app until pages_messaging permission is reviewed and the app is live. (10)") === "reply_needs_review");
 ok("person unavailable", replyError("(#551) This person isn't available right now. (551)") === "reply_unavailable");
 ok("unknown error kept", replyError("Something else (1)") === "Something else (1)");
 
 ok("summary es", replySummary("instagram", " Hola Ana ", "es") === "Respuesta por Instagram: Hola Ana");
 ok("summary en", replySummary("facebook", "Hi", "en") === "Facebook reply: Hi");
+ok("summary notes the buttons", replySummary("facebook", "Hola", "es", true) === "Respuesta por Facebook: Hola [pidió email y teléfono]");
+ok("summary notes the phone button", replySummary("facebook", "¿Y tu teléfono?", "es", "phone") === "Respuesta por Facebook: ¿Y tu teléfono? [pidió teléfono]");
+ok("summary notes the email button en", replySummary("facebook", "Email?", "en", "email") === "Facebook reply: Email? [asked for email]");
 
 // The app shows the same window as the function checks.
 ok("deadline 24 h after", replyDeadline(hoursAgo(2), now)?.toISOString() === new Date(now + 22 * 3600_000).toISOString());

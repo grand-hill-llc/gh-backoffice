@@ -1,6 +1,6 @@
 // Messenger and Instagram webhooks (supabase/functions/meta-webhook/webhook.ts).
 import { createHmac } from "node:crypto";
-import { leadName, parseMessages, summarize, verifySignature } from "../../supabase/functions/meta-webhook/webhook.ts";
+import { contactFrom, leadName, nextContactAsk, parseMessages, summarize, verifySignature } from "../../supabase/functions/meta-webhook/webhook.ts";
 
 let pass = 0, fail = 0;
 const ok = (name: string, cond: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL", name); } };
@@ -66,6 +66,34 @@ ok("instagram name", leadName({ name: "Ana López", username: "analopez" }) === 
 ok("instagram username only", leadName({ username: "analopez" }) === "@analopez");
 ok("messenger first and last", leadName({ first_name: "Luis", last_name: "Pérez" }) === "Luis Pérez");
 ok("nothing known", leadName(null) === null && leadName({}) === null);
+
+const c = (t: string) => { const r = contactFrom(t); return `${r.email}|${r.phone}`; };
+ok("email and phone in a sentence", c("Mi correo es Ana.Lopez@Gmail.com y mi cel 305-555-1234.") === "ana.lopez@gmail.com|305-555-1234");
+ok("phone with country code", c("Llámame al +1 (786) 555 0199 por favor") === "null|+1 (786) 555 0199");
+ok("quick reply email alone", c("luis@empresa.co") === "luis@empresa.co|null");
+ok("plain digits phone", c("3055551234") === "null|3055551234");
+ok("price, date and zip aren't phones", c("Presupuesto de $12,500 para el 11/29/2026 en el 33101") === "null|null");
+ok("short numbers aren't phones", c("Son 3 cuartos y 2 baños, 1500 sqft") === "null|null");
+ok("nothing", c("Hola! Me llamo Susana") === "null|null");
+
+// ---- quick replies and the follow-up ask
+{
+  const qr = parseMessages({ object: "page", entry: [{ id: "PAGE", messaging: [
+    { sender: { id: "P" }, timestamp: 1, message: { mid: "q1", text: "ana@x.com", quick_reply: { payload: "ana@x.com" } } },
+    { sender: { id: "P" }, timestamp: 2, message: { mid: "q2", text: "hola" } },
+  ] }] });
+  ok("quick reply payload kept", qr[0].quickReply === "ana@x.com");
+  ok("typed message has no quick reply", qr[1].quickReply === null);
+}
+const fbQ = (payload: string | null) => ({ channel: "facebook" as const, quickReply: payload });
+ok("email tapped, no phone yet: ask phone", nextContactAsk(fbQ("ana@x.com"), { email: "ana@x.com", phone: null }) === "phone");
+ok("phone tapped, no email yet: ask email", nextContactAsk(fbQ("+14075551234"), { email: "", phone: "+14075551234" }) === "email");
+ok("both known: nothing", nextContactAsk(fbQ("ana@x.com"), { email: "ana@x.com", phone: "305 555 1234" }) === null);
+ok("phone tapped, email known: nothing (no loop)", nextContactAsk(fbQ("+14075551234"), { email: "ana@x.com", phone: "+14075551234" }) === null);
+ok("typed message never asks", nextContactAsk(fbQ(null), { email: null, phone: null }) === null);
+ok("other quick reply payload never asks", nextContactAsk(fbQ("YES"), { email: null, phone: null }) === null);
+ok("instagram never asks", nextContactAsk({ channel: "instagram", quickReply: "ana@x.com" }, { email: "ana@x.com", phone: null }) === null);
+ok("no lead never asks", nextContactAsk(fbQ("ana@x.com"), null) === null);
 
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
