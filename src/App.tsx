@@ -30,6 +30,7 @@ import PostForm from "./pages/content/PostForm";
 import BidProposal from "./pages/bids/BidProposal";
 import PublicProposal from "./pages/PublicProposal";
 import Team from "./pages/Team";
+import Subscribers from "./pages/Subscribers";
 
 function Home() {
   const { profile } = useAuth();
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="/leads/:id" element={<LeadDetail />} />
                 <Route path="/leads/:id/editar" element={<LeadForm />} />
                 <Route path="/leads/:id/convertir" element={<LeadConvert />} />
+                <Route path="/suscriptores" element={<Subscribers />} />
                 <Route path="/bids" element={<BidList />} />
                 <Route path="/bids/nuevo" element={<BidForm />} />
                 <Route path="/bids/:id" element={<BidDetail />} />
