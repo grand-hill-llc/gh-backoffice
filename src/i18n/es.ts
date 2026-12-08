@@ -760,6 +760,8 @@ const es = {
     mine: "Míos",
     views: { open: "Abiertos", converted: "Convertidos", lost: "Descartados", all: "Todos" },
     count: (n: number) => `${n} lead${n === 1 ? "" : "s"}`,
+    newsCount: (n: number) => (n === 1 ? "1 lead con novedades" : `${n} leads con novedades`),
+    hasNews: "Novedades sin ver",
     noMatchTitle: "Ningún lead coincide",
     noMatchBody: "Cambia la búsqueda, el responsable o la vista.",
     statuses: { new: "Nuevo", contacted: "Contactado", qualified: "Calificado", converted: "Convertido", lost: "Descartado" },

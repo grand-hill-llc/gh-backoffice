@@ -21,6 +21,8 @@ import LeadActivityPanel from "./LeadActivityPanel";
 import MetaReply from "./MetaReply";
 import type { MetaConversation } from "../../lib/metaReplies";
 import { FollowUpNote, LeadStatusTag, SourceLabel, useOwners } from "./leadShared";
+import { useTableChanges } from "../../lib/realtime";
+import { applyChange } from "../../lib/live";
 import { useT } from "../../i18n";
 
 type Msg = { ok: boolean; text: string } | null;
@@ -39,6 +41,7 @@ export default function LeadDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [chat, setChat] = useState<MetaConversation | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -68,7 +71,35 @@ export default function LeadDetail() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reload]);
+
+  // Live: a message that arrives, a detail filled in by the webhook, a change by someone else.
+  const live = state === "ready" && !!id;
+  const refetch = () => setReload((n) => n + 1);
+  useTableChanges<LeadActivity>("lead_activities", `lead_id=eq.${id}`, (c) => setActivities((list) => applyChange(list, c)), {
+    enabled: live,
+    onReconnect: refetch,
+  });
+  useTableChanges<Lead>(
+    "leads",
+    `id=eq.${id}`,
+    (c) => {
+      if (c.eventType === "UPDATE") setLead((l) => (l ? { ...l, ...c.new } : l));
+      if (c.eventType === "DELETE") setState("missing");
+    },
+    { enabled: live },
+  );
+  // A new message moves the 24 h reply window.
+  useTableChanges<MetaConversation & { lead_id: string | null }>(
+    "meta_conversations",
+    `lead_id=eq.${id}`,
+    (c) => {
+      if (c.eventType === "DELETE") return;
+      const row = c.new;
+      setChat((cur) => (!cur || cur.id === row.id ? ({ ...(cur ?? {}), ...row } as MetaConversation) : cur));
+    },
+    { enabled: live },
+  );
 
   /** Saves part of the lead, showing it at once and rolling back if the database refuses. */
   const patch = async (change: Partial<Lead>, okText: string, failText: string) => {

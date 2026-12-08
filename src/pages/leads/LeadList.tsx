@@ -8,6 +8,9 @@ import { EmptyState, PageHeader } from "../../components/ui";
 import { AlertCircleIcon } from "../Icons";
 import { FollowUpNote, LeadStatusTag, SourceLabel, useOwners } from "./leadShared";
 import { useT } from "../../i18n";
+import { useTableChanges } from "../../lib/realtime";
+import { applyChange } from "../../lib/live";
+import { useLeadNews } from "../../lib/leadNews";
 
 type View = "open" | "converted" | "lost" | "all";
 const VIEWS: View[] = ["open", "converted", "lost", "all"];
@@ -37,6 +40,8 @@ export default function LeadList() {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("open");
   const [owner, setOwner] = useState<string>("all");
+  const [reload, setReload] = useState(0);
+  const news = useLeadNews();
 
   useEffect(() => {
     let active = true;
@@ -58,7 +63,24 @@ export default function LeadList() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reload]);
+
+  // Live: new leads, changes by others and the latest activity, without reloading.
+  const live = leads !== null;
+  useTableChanges<Lead>("leads", null, (c) => setLeads((list) => (list ? applyChange(list, c) : list)), {
+    enabled: live,
+    onReconnect: () => setReload((n) => n + 1),
+  });
+  useTableChanges<{ id: string; lead_id: string; occurred_at: string }>(
+    "lead_activities",
+    null,
+    (c) => {
+      const { lead_id, occurred_at } = c.new;
+      if (c.eventType === "DELETE" || !lead_id || !occurred_at) return;
+      setLastActivity((m) => ((m.get(lead_id) ?? "") < occurred_at ? new Map(m).set(lead_id, occurred_at) : m));
+    },
+    { enabled: live },
+  );
 
   const myId = session?.user.id ?? null;
   const ownerMatch = (l: Lead) => owner === "all" || (owner === "mine" ? l.owner_id === myId : l.owner_id === owner);
@@ -157,6 +179,7 @@ export default function LeadList() {
                           <Link className="row-link" to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()}>
                             {l.name}
                           </Link>
+                          {news.has(l.id) && <span className="gh-square lead-news-dot" role="img" aria-label={t.leads.hasNews} title={t.leads.hasNews} />}
                           <span className="cell-sub">
                             {l.company && `${l.company} · `}
                             <SourceLabel source={l.source} />

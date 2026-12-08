@@ -762,6 +762,8 @@ const en: Dict = {
     mine: "Mine",
     views: { open: "Open", converted: "Converted", lost: "Lost", all: "All" },
     count: (n: number) => `${n} lead${n === 1 ? "" : "s"}`,
+    newsCount: (n: number) => (n === 1 ? "1 lead with news" : `${n} leads with news`),
+    hasNews: "Unseen news",
     noMatchTitle: "No leads match",
     noMatchBody: "Change the search, the owner or the view.",
     statuses: { new: "New", contacted: "Contacted", qualified: "Qualified", converted: "Converted", lost: "Lost" },

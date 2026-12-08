@@ -64,6 +64,7 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    Después `supabase/migrations/0019_meta_replies.sql` (responder esos mensajes desde el lead). Aplícala **antes** de desplegar la versión de `social-publish` que envía respuestas.
    Después `supabase/migrations/0020_meta_contact.sql` (nombre distinto para cada conversación y email o teléfono tomados del mensaje); luego vuelve a desplegar `meta-webhook`.
    Después `supabase/migrations/0021_card_subscribers.sql` (suscriptores de las tarjetas de presentación como leads y lista de correo). Aplícala **antes** de desplegar la app y la versión de `website-lead` que la usa (ver "Suscriptores desde las tarjetas de presentación").
+   Después `supabase/migrations/0022_leads_realtime.sql` (los leads se actualizan solos con Supabase Realtime: mensajes nuevos en el lead abierto, la lista y un contador junto a Leads en el menú). Aplícala **antes** de desplegar la app; sin ella la app funciona igual, pero hay que recargar.
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -269,6 +270,16 @@ Para activarlo: aplica `0019_meta_replies.sql` y vuelve a desplegar `social-publ
 ```bash
 supabase functions deploy social-publish --no-verify-jwt
 ```
+
+### Leads en vivo
+
+Con la migración `0022_leads_realtime.sql`, la app escucha los cambios con Supabase Realtime y no hace falta recargar:
+
+- **Lead abierto:** el mensaje que llega por Messenger o Instagram aparece en la actividad al momento, igual que el email o teléfono que el webhook llena y los cambios de otra persona del equipo.
+- **Lista de Leads:** los leads nuevos aparecen solos y "Última actividad" se actualiza.
+- **Novedades:** un contador junto a **Leads** en el menú (y en el título de la pestaña, "(2) Grand Hill · Back Office") cuenta los leads con un mensaje nuevo o creados sin el equipo (formulario web, tarjetas); en la lista llevan un cuadrito rojo. Abrir el lead lo quita. Se guarda solo mientras la app está abierta: al recargar empieza en cero.
+
+Realtime respeta Row Level Security: cada persona solo recibe lo que ya puede ver. Si la conexión se corta (el equipo se suspende, se cae la red), al volver la página recarga sus datos.
 
 ### Distinguir a cada persona
 
