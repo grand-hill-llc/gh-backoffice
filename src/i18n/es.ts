@@ -2,7 +2,7 @@
 
 /** ["correo", "teléfono", "ubicación"] -> "correo, teléfono ni ubicación". */
 function listEs(items: string[]): string {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} ni ${items[items.length - 1]}`;
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
 }
 
 const es = {
@@ -19,7 +19,7 @@ const es = {
     no: "No",
     signOut: "Cerrar sesión",
     none: "—",
-    missingDetails: (labels: string[]) => `Sin ${listEs(labels)}.`,
+    missingDetails: (labels: string[]) => `${labels.length === 1 ? "Falta" : "Faltan"}: ${listEs(labels)}.`,
     completeDetails: "Completar",
   },
   prefs: {

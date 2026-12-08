@@ -4,7 +4,7 @@ import type { Dict } from "./es";
 
 /** ["email", "phone", "location"] -> "email, phone or location". */
 function listEn(items: string[]): string {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 const en: Dict = {
@@ -21,7 +21,7 @@ const en: Dict = {
     no: "No",
     signOut: "Sign out",
     none: "—",
-    missingDetails: (labels: string[]) => `No ${listEn(labels)}.`,
+    missingDetails: (labels: string[]) => `Missing: ${listEn(labels)}.`,
     completeDetails: "Complete",
   },
   prefs: {

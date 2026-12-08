@@ -511,6 +511,11 @@
 .activity-kinds { max-width: none; flex-wrap: wrap; }
 .activity-kinds button { flex: 1 1 auto; }
 .timeline { list-style: none; margin: 0; padding: 0; }
+.timeline-scroll {
+  max-height: min(560px, 70vh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 2px var(--space-2) 2px 6px; margin-left: -6px; /* room for the timeline markers */
+}
+.timeline-scroll:focus-visible { outline: var(--stroke-rule) solid var(--focus); outline-offset: 2px; }
 .timeline-item { position: relative; padding: 0 0 var(--space-3) var(--space-3); border-left: var(--stroke-hairline) solid var(--line); }
 .timeline-item:last-child { padding-bottom: 0; border-left-color: transparent; }
 .timeline-item::before { content: ""; position: absolute; left: -5px; top: 6px; width: 9px; height: 9px; background: var(--surface-raised); border: var(--stroke-rule) solid var(--line-strong); }
