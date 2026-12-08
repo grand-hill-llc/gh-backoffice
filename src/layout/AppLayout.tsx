@@ -48,7 +48,6 @@ export default function AppLayout() {
         <aside id="sidebar" className={`sidebar gh-inverse${open ? " is-open" : ""}`}>
           <div className="sidebar-top">
             <Logo surface="inverse" height={34} className="sidebar-mark" />
-            <p className="gh-label sidebar-label">{t.common.backOffice}</p>
             <nav aria-label={t.nav.main}>
               {sections.map((section, i) => (
               <div className="nav-section" key={section.key ?? `top-${i}`}>
