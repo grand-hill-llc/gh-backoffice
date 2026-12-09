@@ -70,6 +70,7 @@ GitHub las corre solas (junto con la revisión de tipos) en cada PR a `main`: al
    supabase functions deploy admin-users
    supabase functions deploy social-publish --no-verify-jwt
    ```
+   Después `supabase/migrations/0024_proposal_translations.sql` (versiones en español de los textos de la propuesta). Aplícala **antes** de desplegar la app y despliega la función `translate` (ver "Propuestas en español").
 2. Despliega la función de gestión de usuarios (ver abajo). Desde ese momento, un super admin invita, cambia roles y quita accesos en **Equipo** (`/equipo`), sin entrar a Supabase.
 
 | Rol | Acceso |
@@ -213,6 +214,19 @@ supabase functions deploy send-proposal
 ```
 
 Secretos opcionales: `PROPOSALS_FROM` (remitente), `PROPOSALS_REPLY_TO` y `APP_URL` (por defecto `https://app.grandhillcorp.com`). Sin la función desplegada, el botón avisa que el envío todavía no está activo.
+
+## Propuestas en español (función `translate`)
+
+El equipo escribe los bids en inglés. Al ver una propuesta en **Español**, la app avisa cuántos textos aún no tienen versión en español (título, alcance, partidas, unidades y términos) y abre **Textos en español**: cada texto en inglés con su campo en español. **Traducir los textos que faltan** los llena con Claude (Claude Opus 5.5, esfuerzo bajo; centavos por propuesta) y una persona los revisa y pulsa **Guardar**. Lo que quede vacío se muestra en inglés. Los términos en español también se editan en **Configuración** y solo los cambia un super admin. Las propuestas ya enviadas no cambian: cada enlace guarda su versión.
+
+La función solo traduce, no guarda nada, y la usan super admins y admins con sesión iniciada, así que va **con** verificación de sesión. Necesita una clave de la API de Anthropic (Claude Console > API keys), guardada como secret:
+
+```bash
+supabase secrets set ANTHROPIC_API_KEY=...
+supabase functions deploy translate
+```
+
+Sin la función o sin la clave, el botón avisa que la traducción aún no está configurada, y los textos se pueden escribir a mano.
 
 ## Publicación en Facebook e Instagram (función `social-publish`)
 

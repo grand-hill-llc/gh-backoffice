@@ -810,6 +810,15 @@
 .proposal-mail { max-width: 816px; margin: 0 auto var(--space-3); }
 .proposal-mail .mail-form { background: var(--surface); }
 @media print { .proposal-mail { display: none; } }
+.proposal-es { max-width: 816px; margin: 0 auto var(--space-3); }
+.proposal-es > p { margin: 0; }
+.proposal-es .gh-notice > div { display: grid; gap: var(--space-2); justify-items: start; }
+.proposal-es-form { background: var(--surface); }
+.proposal-es-form p { margin: 0; }
+.proposal-es-title { margin: 0 0 var(--space-1); font-size: 18px; line-height: 1.3; font-weight: 600; }
+.proposal-es-list { display: grid; gap: var(--space-3); }
+.proposal-es-original { font-size: 14px; line-height: 1.5; color: var(--ink-muted); white-space: pre-line; }
+@media print { .proposal-es { display: none; } }
 @media (max-width: 640px) { .proposal-link-row { flex-wrap: wrap; } .proposal-link-row .gh-input { flex-basis: 100%; } }
 
 /* Export page */
