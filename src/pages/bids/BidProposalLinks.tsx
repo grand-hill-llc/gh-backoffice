@@ -211,7 +211,7 @@ export default function BidProposalLinks({ bidId, bidTitle, client }: { bidId: s
 }
 
 /** The function's own error code, "missing" when it isn't deployed, "network" when there was no answer. */
-async function functionErrorCode(error: unknown): Promise<string | null> {
+export async function functionErrorCode(error: unknown): Promise<string | null> {
   const name = (error as { name?: string })?.name;
   // No answer (network drop, timeout): the email may have gone out.
   if (name === "FunctionsFetchError" || name === "FunctionsRelayError") return "network";

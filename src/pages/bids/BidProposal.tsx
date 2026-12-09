@@ -8,12 +8,17 @@ import ProposalSheet, { type ProposalContent } from "../../components/ProposalSh
 import { AlertCircleIcon, CheckCircleIcon } from "../Icons";
 import { dictFor, useT } from "../../i18n";
 import { MailForm, type EmailRow } from "./BidProposalLinks";
+import ProposalSpanishTexts from "./ProposalSpanishTexts";
+import { missingSpanish, pick, proposalTexts } from "../../lib/proposalTexts";
+import { useAuth } from "../../auth/AuthProvider";
 
 type BidRow = {
   id: string;
   title: string;
   location: string | null;
   scope: string | null;
+  title_es: string | null;
+  scope_es: string | null;
   our_price: number | null;
   client: { name: string; contact_name: string | null; email: string | null; phone: string | null } | null;
 };
@@ -22,14 +27,17 @@ type ProposalSettings = {
   proposal_show_lines: boolean;
   proposal_validity_days: number;
   proposal_terms: string | null;
+  proposal_terms_es: string | null;
   company_address: string | null;
   company_phone: string | null;
   company_email: string | null;
   company_license: string | null;
 };
 
+type Line = EstimateLine & { description_es: string | null; unit_es: string | null };
+
 const SETTINGS_COLUMNS =
-  "proposal_show_lines, proposal_validity_days, proposal_terms, company_address, company_phone, company_email, company_license";
+  "proposal_show_lines, proposal_validity_days, proposal_terms, proposal_terms_es, company_address, company_phone, company_email, company_license";
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -48,7 +56,7 @@ export default function BidProposal() {
   const { lang: appLang } = usePrefs();
   const [lang, setLang] = useState<Lang>(appLang);
   const [bid, setBid] = useState<BidRow | null>(null);
-  const [lines, setLines] = useState<EstimateLine[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
   const [settings, setSettings] = useState<ProposalSettings | null>(null);
   const [showLines, setShowLines] = useState(true);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "failed">("loading");
@@ -59,13 +67,15 @@ export default function BidProposal() {
   const [mailing, setMailing] = useState(false);
   const [mailed, setMailed] = useState<EmailRow[]>([]);
   const [copied, setCopied] = useState(false);
+  const [editingEs, setEditingEs] = useState(false);
+  const { profile } = useAuth();
 
   useEffect(() => {
     let active = true;
     (async () => {
       const [b, l, s] = await Promise.all([
-        supabase.from("bids").select("id, title, location, scope, our_price, client:clients(name, contact_name, email, phone)").eq("id", id!).maybeSingle(),
-        supabase.from("estimate_lines").select(ESTIMATE_LINE_COLUMNS).eq("bid_id", id!).order("position").order("created_at"),
+        supabase.from("bids").select("id, title, location, scope, title_es, scope_es, our_price, client:clients(name, contact_name, email, phone)").eq("id", id!).maybeSingle(),
+        supabase.from("estimate_lines").select(`${ESTIMATE_LINE_COLUMNS}, description_es, unit_es`).eq("bid_id", id!).order("position").order("created_at"),
         supabase.from("app_settings").select(SETTINGS_COLUMNS).maybeSingle(),
       ]);
       if (!active) return;
@@ -73,7 +83,7 @@ export default function BidProposal() {
       if (!b.data) return setState("missing");
       const cfg = s.data as unknown as ProposalSettings | null;
       setBid(b.data as unknown as BidRow);
-      setLines((l.data ?? []) as EstimateLine[]);
+      setLines((l.data ?? []) as unknown as Line[]);
       setSettings(cfg);
       setShowLines(cfg?.proposal_show_lines ?? true);
       setState("ready");
@@ -96,6 +106,7 @@ export default function BidProposal() {
     setCopied(false);
     setMailing(false);
     setMailed([]);
+    setEditingEs(false);
   }, [lang, showLines]);
 
   if (state === "loading") return <p className="gh-muted proposal-status" role="status">{ui.common.loading}</p>;
@@ -127,14 +138,37 @@ export default function BidProposal() {
       name: bid.client?.name ?? null,
       contact: bid.client ? ([bid.client.contact_name, bid.client.email, bid.client.phone].filter(Boolean) as string[]) : [],
     },
-    project: { title: bid.title, location: bid.location },
-    scope: bid.scope,
+    project: { title: pick(bid.title, bid.title_es, lang) ?? bid.title, location: bid.location },
+    scope: pick(bid.scope, bid.scope_es, lang),
     lines:
       showLines && lines.length
-        ? lines.map((l) => ({ description: l.description, quantity: Number(l.quantity), unit: l.unit, amount: Number(l.price_amount) }))
+        ? lines.map((l) => ({
+            description: pick(l.description, l.description_es, lang) ?? l.description,
+            quantity: Number(l.quantity),
+            unit: pick(l.unit, l.unit_es, lang),
+            amount: Number(l.price_amount),
+          }))
         : null,
     total,
-    terms: settings?.proposal_terms ?? null,
+    terms: pick(settings?.proposal_terms ?? null, settings?.proposal_terms_es ?? null, lang),
+  };
+
+  const texts = proposalTexts(bid, showLines ? lines : [], { en: settings?.proposal_terms ?? null, es: settings?.proposal_terms_es ?? null });
+  const missing = lang === "es" ? missingSpanish(texts) : [];
+  const es = ui.proposal.spanish;
+
+  const applySaved = (saved: Record<string, string | null>) => {
+    setBid((b) => (b ? { ...b, ...("title" in saved && { title_es: saved.title }), ...("scope" in saved && { scope_es: saved.scope }) } : b));
+    setLines((ls) =>
+      ls.map((l) => ({
+        ...l,
+        ...(`line:${l.id}` in saved && { description_es: saved[`line:${l.id}`] }),
+        ...(`unit:${l.id}` in saved && { unit_es: saved[`unit:${l.id}`] }),
+      })),
+    );
+    if ("terms" in saved) setSettings((c) => (c ? { ...c, proposal_terms_es: saved.terms } : c));
+    setEditingEs(false);
+    setShared(null);
   };
 
   const createLink = async () => {
@@ -232,6 +266,37 @@ export default function BidProposal() {
           <p className="gh-small gh-muted">{ui.proposal.printHint}</p>
         )}
       </div>
+
+      {lang === "es" && !editingEs && total !== null && (
+        <div className="proposal-es">
+          {missing.length > 0 ? (
+            <div className="gh-notice is-warning" role="status">
+              <AlertCircleIcon />
+              <div>
+                <p>{es.missing(missing.length)}</p>
+                <button className="gh-btn gh-btn-secondary gh-btn-sm" type="button" onClick={() => setEditingEs(true)}>{es.review}</button>
+              </div>
+            </div>
+          ) : (
+            <p className="gh-small gh-muted">
+              {es.ready}{" "}
+              <button className="text-btn" type="button" onClick={() => setEditingEs(true)}>{es.edit}</button>
+            </p>
+          )}
+        </div>
+      )}
+
+      {lang === "es" && editingEs && (
+        <div className="proposal-es">
+          <ProposalSpanishTexts
+            bidId={bid.id}
+            texts={texts}
+            canEditTerms={profile?.role === "super_admin"}
+            onCancel={() => setEditingEs(false)}
+            onSaved={applySaved}
+          />
+        </div>
+      )}
 
       {shared?.url && mailing && (
         <div className="proposal-mail">

@@ -17,6 +17,7 @@ type Settings = {
   proposal_show_lines: boolean;
   proposal_validity_days: number;
   proposal_terms: string | null;
+  proposal_terms_es: string | null;
   company_address: string | null;
   company_phone: string | null;
   company_email: string | null;
@@ -25,12 +26,12 @@ type Settings = {
   posts_require_approval: boolean;
   meta_autopublish: boolean;
 };
-type TextKey = "proposal_terms" | "company_address" | "company_phone" | "company_email" | "company_license";
+type TextKey = "proposal_terms" | "proposal_terms_es" | "company_address" | "company_phone" | "company_email" | "company_license";
 type Staff = { id: string; full_name: string | null; email: string | null; role: "super_admin" | "admin" };
 
 const COLUMNS =
   "website_lead_owner, digest_enabled, digest_hour, digest_muted, expiry_days, subs_alerts_enabled, default_markup_pct, " +
-  "proposal_show_lines, proposal_validity_days, proposal_terms, company_address, company_phone, company_email, company_license, staff_lang, posts_require_approval, meta_autopublish";
+  "proposal_show_lines, proposal_validity_days, proposal_terms, proposal_terms_es, company_address, company_phone, company_email, company_license, staff_lang, posts_require_approval, meta_autopublish";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const blank = (v: string | null) => (v && v.trim() ? v.trim() : null);
 const HOURS = [6, 7, 8, 9, 10, 11];
@@ -41,6 +42,7 @@ const normalize = (s: Settings): Settings => ({
   default_markup_pct: Number(s.default_markup_pct),
   proposal_validity_days: Number(s.proposal_validity_days),
   proposal_terms: blank(s.proposal_terms),
+  proposal_terms_es: blank(s.proposal_terms_es),
   company_address: blank(s.company_address),
   company_phone: blank(s.company_phone),
   company_email: blank(s.company_email),
@@ -368,6 +370,20 @@ export default function SettingsPage() {
                 aria-describedby="settings-terms-help"
               />
               <p className="gh-help" id="settings-terms-help">{t.settings.termsHelp}</p>
+            </div>
+            <div className="gh-field span-2">
+              <label className="gh-field-label" htmlFor="settings-terms-es">{t.settings.termsEs}</label>
+              <textarea
+                id="settings-terms-es"
+                className="gh-input"
+                lang="es"
+                rows={6}
+                maxLength={5000}
+                value={text("proposal_terms_es")}
+                onChange={(e) => set("proposal_terms_es", e.target.value)}
+                aria-describedby="settings-terms-es-help"
+              />
+              <p className="gh-help" id="settings-terms-es-help">{t.settings.termsEsHelp}</p>
             </div>
           </div>
         </Panel>
