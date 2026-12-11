@@ -31,6 +31,7 @@ import DeleteZone from "../../components/DeleteZone";
 import { AlertCircleIcon, CheckCircleIcon } from "../Icons";
 import { useT, type Dict } from "../../i18n";
 import { PostStatusTag } from "./contentShared";
+import MediaViewer from "./MediaViewer";
 
 type Values = { title: string; body: string; channels: Channel[]; when: string; notes: string; published_url: string };
 type Item =
@@ -74,6 +75,7 @@ function PostEditor() {
   const [values, setValues] = useState<Values>(empty);
   const [post, setPost] = useState<SocialPost | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [removed, setRemoved] = useState<PostMedia[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [approvalOn, setApprovalOn] = useState(false);
@@ -533,12 +535,13 @@ function PostEditor() {
             <ul className="media-grid">
               {items.map((it, i) => (
                 <li key={it.key} className="media-item">
-                  <div className="media-thumb">
+                  <button type="button" className="media-thumb" onClick={() => setViewing(i)} disabled={!it.url} aria-label={c.viewMedia(i + 1)}>
                     {it.url ? (
                       isVideo(it.mime) ? <video src={it.url} muted preload="metadata" /> : <img src={it.url} alt="" />
                     ) : null}
                     {i === 0 && <span className="media-cover">1</span>}
-                  </div>
+                    {it.url && isVideo(it.mime) && <span className="media-play" aria-hidden="true">▶</span>}
+                  </button>
                   <div className="media-actions">
                     <button type="button" className="media-move" onClick={() => move(i, -1)} disabled={i === 0} aria-label={c.moveEarlier}>←</button>
                     <button type="button" className="media-move" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label={c.moveLater}>→</button>
@@ -547,6 +550,9 @@ function PostEditor() {
                 </li>
               ))}
             </ul>
+          )}
+          {viewing !== null && (
+            <MediaViewer items={items} index={Math.min(viewing, items.length - 1)} onIndex={setViewing} onClose={() => setViewing(null)} />
           )}
           <div className="gh-field">
             <label className="gh-field-label" htmlFor="post-media">{c.addMedia}</label>
