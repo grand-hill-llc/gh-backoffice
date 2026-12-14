@@ -110,4 +110,15 @@ await setApproval(false);
 ok("admin can't change the approval rule", ((await as(B,"update app_settings set posts_require_approval=true returning 1")).rows?.length ?? 0)===0);
 ok("super admin changes it", (await as(A,"update app_settings set posts_require_approval=true returning posts_require_approval")).rows?.[0]?.posts_require_approval===true);
 ok("bucket is private", (await db.query("select public from storage.buckets where id='social-media'")).rows[0]?.public===false);
+
+// 0025 thumbnails: a path under the post's own folder, editable by staff without sending it back to approval
+await setApproval(false);
+await db.exec(readFileSync(M+"0025_social_thumbnails.sql","utf8"));
+const tp=(await as(B,`insert into social_posts(title,channels,status,scheduled_at) values ('Thumb','{instagram}','scheduled',${when}) returning id`)).rows[0].id;
+await setApproval(true);
+ok("staff sets the thumbnail", (await as(B,`update social_posts set thumb_path='${tp}/thumb-1.jpg' where id='${tp}' returning thumb_path`)).rows?.[0]?.thumb_path===`${tp}/thumb-1.jpg`);
+ok("thumbnail doesn't send it back to approval", (await status(tp))==="scheduled");
+ok("thumbnail must be under the post", !!(await as(B,`update social_posts set thumb_path='other/thumb.jpg' where id='${tp}'`)).error);
+ok("thumbnail can be cleared", (await as(B,`update social_posts set thumb_path=null where id='${tp}' returning thumb_path`)).rows?.[0]?.thumb_path===null);
+await setApproval(false);
 console.log(`${pass}/${pass+fail} passed`); process.exit(fail?1:0);

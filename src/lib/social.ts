@@ -15,6 +15,8 @@ export type SocialPost = {
   scheduled_at: string | null;
   published_at: string | null;
   published_url: string | null;
+  /** Small JPEG of the cover (0025); stays after the media is deleted on publishing. */
+  thumb_path: string | null;
   notes: string | null;
   review_note: string | null;
   reviewed_by: string | null;
@@ -27,7 +29,7 @@ export type SocialPost = {
 export type PostMedia = { id: string; post_id: string; position: number; path: string; mime_type: string; size_bytes: number | null };
 
 export const POST_COLUMNS =
-  "id, title, body, channels, status, scheduled_at, published_at, published_url, notes, review_note, reviewed_by, reviewed_at, created_by, created_at, updated_at";
+  "id, title, body, channels, status, scheduled_at, published_at, published_url, thumb_path, notes, review_note, reviewed_by, reviewed_at, created_by, created_at, updated_at";
 
 export const MEDIA_BUCKET = "social-media";
 export const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime"];

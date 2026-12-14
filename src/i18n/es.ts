@@ -305,6 +305,8 @@ const es = {
     sectionMedia: "Imágenes y videos",
     addMedia: "Agregar archivos",
     mediaHelp: "JPG, PNG, WebP, MP4 o MOV, hasta 50 MB cada uno. El primero es la portada.",
+    mediaCleared: "Al publicar, las imágenes y videos se borran del almacenamiento y queda solo la miniatura. Para ver lo publicado, ábrelo en las redes.",
+    thumbAlt: "Miniatura de la portada",
     mediaTooBig: (name: string) => `${name} pesa más de 50 MB.`,
     mediaBadType: (name: string) => `${name} no es un formato admitido.`,
     moveEarlier: "Mover antes",

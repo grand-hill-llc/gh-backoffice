@@ -32,6 +32,7 @@ import { AlertCircleIcon, CheckCircleIcon } from "../Icons";
 import { useT, type Dict } from "../../i18n";
 import { PostStatusTag } from "./contentShared";
 import MediaViewer from "./MediaViewer";
+import { makeThumbnail, thumbPathFor } from "../../lib/thumbnail";
 
 type Values = { title: string; body: string; channels: Channel[]; when: string; notes: string; published_url: string };
 type Item =
@@ -93,6 +94,25 @@ function PostEditor() {
   const [note, setNote] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Small cover kept after publishing, when the media is deleted (0025). coverPath: what it was made from.
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [coverPath, setCoverPath] = useState<string | null>(null);
+
+  /** Makes the cover's thumbnail, uploads it and points the post at it; the old one is removed. */
+  async function saveThumbnail(p: SocialPost, url: string, mime: string): Promise<{ path: string; url: string } | null> {
+    const blob = await makeThumbnail(url, mime);
+    if (!blob) return null;
+    const path = thumbPathFor(p.id);
+    const up = await supabase.storage.from(MEDIA_BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+    if (up.error) return null;
+    const upd = await supabase.from("social_posts").update({ thumb_path: path }).eq("id", p.id);
+    if (upd.error) {
+      await supabase.storage.from(MEDIA_BUCKET).remove([path]);
+      return null;
+    }
+    if (p.thumb_path) await supabase.storage.from(MEDIA_BUCKET).remove([p.thumb_path]);
+    return { path, url: URL.createObjectURL(blob) };
+  }
 
   useEffect(() => {
     // "*" so a column from a migration not applied yet doesn't break the page.
@@ -135,6 +155,18 @@ function PostEditor() {
       const signed = media.length ? (await supabase.storage.from(MEDIA_BUCKET).createSignedUrls(media.map((x) => x.path), 3600)).data ?? [] : [];
       if (!active) return;
       setItems(media.map((r, i) => ({ key: r.id, kind: "saved", row: r, url: signed[i]?.signedUrl ?? null, mime: r.mime_type })));
+      if (row.thumb_path) {
+        const th = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(row.thumb_path, 3600);
+        if (active) setThumbUrl(th.data?.signedUrl ?? null);
+        if (active) setCoverPath(media[0]?.path ?? null);
+      } else if (media[0] && signed[0]?.signedUrl) {
+        // Posts saved before thumbnails existed get one when opened.
+        const made = await saveThumbnail(row, signed[0].signedUrl, media[0].mime_type);
+        if (!active || !made) return;
+        setPost((p) => (p ? { ...p, thumb_path: made.path } : p));
+        setThumbUrl(made.url);
+        setCoverPath(media[0].path);
+      }
     })();
     return () => {
       active = false;
@@ -299,6 +331,16 @@ function PostEditor() {
       }
     }
 
+    // The cover changed (or never had a thumbnail): make a new one. A failure only costs the preview.
+    const cover = finalItems[0];
+    if (cover && cover.kind === "saved" && cover.url && (cover.row.path !== coverPath || !saved.thumb_path)) {
+      const made = await saveThumbnail(saved, cover.url, cover.mime);
+      if (made) {
+        setThumbUrl(made.url);
+        setCoverPath(cover.row.path);
+      }
+    }
+
     // New media can send a scheduled post back to approval: read the final status.
     const final = (await supabase.from("social_posts").select(POST_COLUMNS).eq("id", saved.id).single()).data as SocialPost | null;
     const result = final ?? saved;
@@ -380,7 +422,11 @@ function PostEditor() {
   const onDelete = async () => {
     setDeleting(true);
     setDeleteError(null);
-    const paths = [...items.filter((i) => i.kind === "saved").map((i) => (i as Extract<Item, { kind: "saved" }>).row.path), ...removed.map((r) => r.path)];
+    const paths = [
+      ...items.filter((i) => i.kind === "saved").map((i) => (i as Extract<Item, { kind: "saved" }>).row.path),
+      ...removed.map((r) => r.path),
+      ...(post?.thumb_path ? [post.thumb_path] : []),
+    ];
     const { error } = await supabase.from("social_posts").delete().eq("id", id!);
     if (error) {
       setDeleting(false);
@@ -531,6 +577,10 @@ function PostEditor() {
 
         <fieldset className="form-section">
           <legend className="gh-label">{c.sectionMedia}</legend>
+          {status === "published" && items.length === 0 && thumbUrl && (
+            <img className="post-thumb" src={thumbUrl} alt={c.thumbAlt} />
+          )}
+          {status === "published" && <p className="gh-help">{c.mediaCleared}</p>}
           {items.length > 0 && (
             <ul className="media-grid">
               {items.map((it, i) => (
