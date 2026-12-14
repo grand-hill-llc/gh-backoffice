@@ -5,6 +5,7 @@
 //
 // Callers:
 //   pg_cron every 5 minutes, with x-alerts-secret (same secret as email-alerts): posts that are due.
+//     The same run deletes the media of published posts; the thumbnail stays (cleanup.ts).
 //   Staff from the app, with their session:
 //     { "post_id": "<uuid>" }   "Publicar ahora" for one scheduled post (also retries its failures)
 //     { "action": "status" }    checks the Meta connection: Page name and Instagram account
@@ -30,6 +31,7 @@ import {
   type Outcome,
 } from "./meta.ts";
 import { replyBlocked, replyError, replySummary, sendReply } from "./replies.ts";
+import { sweepPublishedMedia } from "./cleanup.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -165,6 +167,38 @@ Deno.serve(async (req) => {
     }
     if (typeof body.post_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.post_id)) return json({ error: "bad_request" }, 400);
     postId = body.post_id;
+  }
+
+  // Scheduler runs also free storage: media of published posts (cleanup.ts).
+  if (!postId) {
+    try {
+      const swept = await sweepPublishedMedia(
+        {
+          async publishedMedia(noThumbBefore, limit) {
+            const { data, error } = await db
+              .from("social_post_media")
+              .select("id, path, social_posts!inner(status, published_at, thumb_path)")
+              .eq("social_posts.status", "published")
+              .or(`thumb_path.not.is.null,published_at.lt."${noThumbBefore}"`, { referencedTable: "social_posts" })
+              .limit(limit);
+            if (error) throw new Error(error.message);
+            return (data ?? []).map((r) => ({ id: String(r.id), path: String(r.path) }));
+          },
+          async removeFiles(paths) {
+            const { error } = await db.storage.from("social-media").remove(paths);
+            return error ? error.message : null;
+          },
+          async deleteRows(ids) {
+            const { error } = await db.from("social_post_media").delete().in("id", ids);
+            return error ? error.message : null;
+          },
+        },
+        new Date(),
+      );
+      if (swept.error) console.error("media cleanup:", swept.error);
+    } catch (e) {
+      console.error("media cleanup:", errorText(e));
+    }
   }
 
   let acct: Account;

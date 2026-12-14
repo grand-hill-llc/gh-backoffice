@@ -307,6 +307,8 @@ const en: Dict = {
     sectionMedia: "Images and videos",
     addMedia: "Add files",
     mediaHelp: "JPG, PNG, WebP, MP4 or MOV, up to 50 MB each. The first one is the cover.",
+    mediaCleared: "Once published, images and videos are deleted from storage and only the thumbnail stays. To see what went out, open it on the networks.",
+    thumbAlt: "Cover thumbnail",
     mediaTooBig: (name: string) => `${name} is larger than 50 MB.`,
     mediaBadType: (name: string) => `${name} isn't a supported format.`,
     moveEarlier: "Move earlier",
