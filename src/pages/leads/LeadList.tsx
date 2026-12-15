@@ -11,6 +11,7 @@ import { useT } from "../../i18n";
 import { useTableChanges } from "../../lib/realtime";
 import { applyChange } from "../../lib/live";
 import { useLeadNews } from "../../lib/leadNews";
+import { FIRST_DIR, leadComparator, nextSort, type LeadSort, type LeadSortKey } from "../../lib/leadSort";
 
 type View = "open" | "converted" | "lost" | "all";
 const VIEWS: View[] = ["open", "converted", "lost", "all"];
@@ -21,13 +22,7 @@ const IN_VIEW: Record<View, (s: LeadStatus) => boolean> = {
   all: () => true,
 };
 
-/** Open leads by next follow-up (overdue first, undated last); the rest newest first. */
-function sortFor(view: View) {
-  return (a: Lead, b: Lead) => {
-    if (view === "open") return (a.next_follow_up ?? "9999").localeCompare(b.next_follow_up ?? "9999") || b.created_at.localeCompare(a.created_at);
-    return b.updated_at.localeCompare(a.updated_at);
-  };
-}
+const SORT_COLUMNS: LeadSortKey[] = ["contact", "status", "owner", "followUp", "activity"];
 
 export default function LeadList() {
   const t = useT();
@@ -41,6 +36,7 @@ export default function LeadList() {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("open");
   const [owner, setOwner] = useState<string>("all");
+  const [sort, setSort] = useState<LeadSort>(null);
   const [reload, setReload] = useState(0);
   const news = useLeadNews();
 
@@ -98,8 +94,22 @@ export default function LeadList() {
     return leads
       .filter((l) => IN_VIEW[view](l.status) && ownerMatch(l))
       .filter((l) => !q || [l.name, l.company, l.email, l.phone].filter(Boolean).some((v) => (v as string).toLowerCase().includes(q)))
-      .sort(sortFor(view));
-  }, [leads, query, view, owner, myId]);
+      .sort(
+        leadComparator(sort, view === "open", {
+          lastActivity,
+          ownerOf: (l) => (l.owner_id ? ownerName(owners.find((o) => o.id === l.owner_id)) : ""),
+          locale: t.locale,
+        }),
+      );
+  }, [leads, query, view, owner, myId, sort, lastActivity, owners, t.locale]);
+
+  const colLabel: Record<LeadSortKey, string> = {
+    contact: t.leads.colContact,
+    status: t.leads.colStatus,
+    owner: t.leads.colOwner,
+    followUp: t.leads.colFollowUp,
+    activity: t.leads.colLastActivity,
+  };
 
   const today = todayISO();
 
@@ -166,11 +176,22 @@ export default function LeadList() {
               <table className="gh-table is-interactive">
                 <thead>
                   <tr>
-                    <th scope="col">{t.leads.colContact}</th>
-                    <th scope="col">{t.leads.colStatus}</th>
-                    <th scope="col">{t.leads.colOwner}</th>
-                    <th scope="col">{t.leads.colFollowUp}</th>
-                    <th scope="col">{t.leads.colLastActivity}</th>
+                    {SORT_COLUMNS.map((key) => {
+                      const dir = sort?.key === key ? sort.dir : null;
+                      return (
+                        <th key={key} scope="col" aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}>
+                          <button
+                            type="button"
+                            className={`th-sort${dir ? " is-active" : ""}`}
+                            onClick={() => setSort((s) => nextSort(s, key))}
+                            title={dir === null ? t.leads.sortBy : dir === FIRST_DIR[key] ? t.leads.sortReverse : t.leads.sortReset}
+                          >
+                            {colLabel[key]}
+                            <span className="th-sort-arrow" aria-hidden="true">{dir === "asc" ? "↑" : dir === "desc" ? "↓" : "↕"}</span>
+                          </button>
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
