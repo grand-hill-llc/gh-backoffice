@@ -815,6 +815,9 @@ const en: Dict = {
     colOwner: "Owner",
     colFollowUp: "Next follow-up",
     colLastActivity: "Last activity",
+    sortBy: "Sort by this column",
+    sortReverse: "Click to reverse the order",
+    sortReset: "Click to go back to the normal order",
     noActivity: "No activity",
     unassigned: "Unassigned",
     followUp: {

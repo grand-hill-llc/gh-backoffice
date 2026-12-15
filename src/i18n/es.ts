@@ -813,6 +813,9 @@ const es = {
     colOwner: "Responsable",
     colFollowUp: "Próximo seguimiento",
     colLastActivity: "Última actividad",
+    sortBy: "Ordenar por esta columna",
+    sortReverse: "Clic para invertir el orden",
+    sortReset: "Clic para volver al orden normal",
     noActivity: "Sin actividad",
     unassigned: "Sin asignar",
     followUp: {
